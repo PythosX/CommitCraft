@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Help &amp; Support — CommitCraft</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <div class="grid grid-2">
+          <section class="card">
+            <h2 style="margin-top:0;">Submit Support Request</h2>
+            <form id="support-form">
+              <div class="form-group">
+                <label class="form-label" for="sup-cat">Category</label>
+                <select class="select" id="sup-cat">
+                  <option value="Technical support">Technical support</option>
+                  <option value="GitHub connection issue">GitHub connection issue</option>
+                  <option value="Scheduling problem">Scheduling problem</option>
+                  <option value="Access code issue">Access code issue</option>
+                  <option value="Feature suggestion">Feature suggestion</option>
+                  <option value="Bug report">Bug report</option>
+                  <option value="General enquiry">General enquiry</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="sup-subj">Subject</label>
+                <input class="input" id="sup-subj" type="text" required minlength="3" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="sup-msg">Message</label>
+                <textarea class="textarea" id="sup-msg" required minlength="10"></textarea>
+              </div>
+              <button class="btn btn-primary" type="submit">Submit Ticket</button>
+            </form>
+          </section>
+
+          <section class="card">
+            <h2 style="margin-top:0;">Your Recent Support Tickets</h2>
+            <div id="tickets-list"><div class="skeleton" style="height:120px;"></div></div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initAppShell } from '/assets/js/layout.js';
+    import { apiRequest } from '/assets/js/api.js';
+    import { escapeHtml, showToast } from '/assets/js/ui.js';
+
+    const session = await initAppShell('support', 'Help & Support');
+    if (session) loadTickets();
+
+    async function loadTickets() {
+      const box = document.getElementById('tickets-list');
+      const res = await apiRequest('/api/support/tickets');
+      if (!res.tickets.length) {
+        box.innerHTML = '<div class="alert">No support tickets submitted under your account email yet.</div>';
+        return;
+      }
+      box.innerHTML = res.tickets
+        .map(
+          (t) => `
+          <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>${escapeHtml(t.subject)}</strong>
+              <span class="badge">${escapeHtml(t.status)}</span>
+            </div>
+            <div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px;">${escapeHtml(t.category)}</div>
+          </div>`
+        )
+        .join('');
+    }
+
+    document.getElementById('support-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!session?.user?.email) {
+        return showToast('Your account has no email configured. Use the public Contact page.', 'warning');
+      }
+      try {
+        await apiRequest('/api/contact', {
+          method: 'POST',
+          body: {
+            name: session.user.display_name || session.user.username,
+            email: session.user.email,
+            category: document.getElementById('sup-cat').value,
+            subject: document.getElementById('sup-subj').value.trim(),
+            message: document.getElementById('sup-msg').value.trim(),
+          },
+        });
+        showToast('Support ticket submitted.', 'success');
+        e.target.reset();
+        loadTickets();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  </script>
+</body>
+</html>
