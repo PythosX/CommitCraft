@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Feature Unlock Center — CommitCraft</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="card" style="margin-bottom:24px;">
+          <h2 style="margin-top:0;">Redeem Feature Access Code</h2>
+          <p style="color:var(--text-muted);font-size:0.9rem;">Enter a 20-character CommitCraft unlock code. Codes are single-use and bind permanently to your account.</p>
+          <div id="redeem-feedback" style="display:none;margin-bottom:14px;"></div>
+          <form id="redeem-form" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+            <input class="input mono" id="access-code-input" type="text" required minlength="16" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" style="max-width:340px;text-transform:uppercase;" />
+            <button class="btn btn-primary" type="submit" id="redeem-btn">Unlock Feature</button>
+          </form>
+        </section>
+
+        <section class="card" style="margin-bottom:24px;">
+          <h2 style="margin-top:0;">Platform Features &amp; Access Status</h2>
+          <div id="features-grid" class="grid grid-2"><div class="skeleton" style="height:100px;"></div></div>
+        </section>
+
+        <section class="card">
+          <h2 style="margin-top:0;">Your Redemption History</h2>
+          <div id="redemption-history"><div class="skeleton" style="height:80px;"></div></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initAppShell } from '/assets/js/layout.js';
+    import { apiRequest } from '/assets/js/api.js';
+    import { escapeHtml, showToast } from '/assets/js/ui.js';
+    import { formatInTimezone } from '/assets/js/timezone.js';
+
+    const session = await initAppShell('unlock', 'Feature Unlock Center');
+    if (session) loadFeatures();
+
+    async function loadFeatures() {
+      const res = await apiRequest('/api/features');
+      const grid = document.getElementById('features-grid');
+      grid.innerHTML = res.features
+        .map(
+          (f) => `
+          <div class="card" style="background:var(--bg-secondary);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+              <strong>${escapeHtml(f.name)}</strong>
+              ${
+                f.unlocked
+                  ? '<span class="badge badge-success">Unlocked</span>'
+                  : f.is_free
+                  ? '<span class="badge">Included</span>'
+                  : '<span class="badge badge-warning">Locked</span>'
+              }
+            </div>
+            <p style="color:var(--text-muted);font-size:0.86rem;margin:0;">${escapeHtml(f.description)}</p>
+          </div>`
+        )
+        .join('');
+
+      const hist = document.getElementById('redemption-history');
+      if (!res.redemptionHistory.length) {
+        hist.innerHTML = '<div class="alert">No access codes redeemed on this account yet.</div>';
+      } else {
+        hist.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Code Prefix</th><th>Unlocked Feature</th><th>Redeemed At</th></tr></thead>
+              <tbody>
+                ${res.redemptionHistory
+                  .map(
+                    (h) => `
+                  <tr>
+                    <td class="mono">${escapeHtml(h.code_prefix)}...</td>
+                    <td>${escapeHtml(h.name)}</td>
+                    <td>${formatInTimezone(h.redeemed_at, session.user.default_timezone)}</td>
+                  </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+
+    document.getElementById('redeem-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fb = document.getElementById('redeem-feedback');
+      const btn = document.getElementById('redeem-btn');
+      const code = document.getElementById('access-code-input').value.trim();
+      fb.style.display = 'none';
+      btn.disabled = true;
+      btn.textContent = 'Verifying...';
+      try {
+        const res = await apiRequest('/api/access-codes/redeem', { method: 'POST', body: { code } });
+        fb.className = 'alert alert-success';
+        fb.textContent = `Unlocked: ${res.unlockedFeature.name}`;
+        fb.style.display = 'block';
+        document.getElementById('access-code-input').value = '';
+        showToast(`Feature unlocked: ${res.unlockedFeature.name}`, 'success');
+        await loadFeatures();
+      } catch (err) {
+        fb.className = 'alert alert-danger';
+        fb.textContent = err.message;
+        fb.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Unlock Feature';
+      }
+    });
+  </script>
+</body>
+</html>
