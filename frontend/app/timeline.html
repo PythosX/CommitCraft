@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Timeline — CommitCraft</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <div class="alert alert-info" style="margin-bottom:20px;">
+          <strong>Publication Integrity Notice:</strong> Scheduled Smart Timeline dates reflect when CommitCraft publishes each genuine code version to GitHub, not when the code was originally authored. Identical versions or empty commits are never allowed.
+        </div>
+
+        <section class="card" style="margin-bottom:24px;">
+          <h2 style="margin-top:0;">Create Code Version Timeline</h2>
+          <div class="grid grid-2">
+            <div class="form-group">
+              <label class="form-label" for="tl-repo">Target Repository</label>
+              <select class="select" id="tl-repo"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="tl-branch">Target Branch</label>
+              <select class="select" id="tl-branch"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="tl-target-path">Repository File Path</label>
+              <input class="input mono" id="tl-target-path" type="text" placeholder="src/app.js" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="tl-title">Timeline Title</label>
+              <input class="input" id="tl-title" type="text" placeholder="Core App Refactor Iterations" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="tl-files">Upload Genuine Code Versions (in chronological order: v1, v2, v3, final)</label>
+            <input class="input" id="tl-files" type="file" multiple />
+            <span class="form-hint">Upload at least 2 text/code files. Each step must have genuine line differences.</span>
+          </div>
+
+          <div id="tl-version-inputs" style="margin-bottom:16px;"></div>
+          <button class="btn btn-primary" id="create-tl-btn" disabled>Compare Versions &amp; Build Timeline</button>
+        </section>
+
+        <section id="tl-viewer-card" class="card" style="display:none;margin-bottom:24px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+            <div>
+              <h2 style="margin:0;" id="tl-viewer-title">Version Diff &amp; Schedule</h2>
+              <div id="tl-diff-stats" style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;"></div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button class="btn btn-secondary btn-sm" id="prev-ver-btn">&larr; Previous Version</button>
+              <select class="select" id="compare-select" style="width:auto;"></select>
+              <button class="btn btn-secondary btn-sm" id="next-ver-btn">Next Version &rarr;</button>
+            </div>
+          </div>
+
+          <div id="tl-diff-container" style="margin-bottom:22px;"></div>
+
+          <h3>Schedule Sequential Checkpoints</h3>
+          <div id="tl-schedule-rows"></div>
+          <div style="margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+            <label style="display:inline-flex;align-items:center;gap:8px;">
+              <input type="checkbox" id="tl-pub-first-now" />
+              <span>Publish Checkpoint 1 immediately</span>
+            </label>
+            <button class="btn btn-primary" id="schedule-tl-btn">Confirm Timeline Schedule</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2 style="margin-top:0;">Saved Timelines</h2>
+          <div id="tl-list"><div class="skeleton" style="height:80px;"></div></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initAppShell } from '/assets/js/layout.js';
+    import { apiRequest } from '/assets/js/api.js';
+    import { escapeHtml, showToast } from '/assets/js/ui.js';
+    import { renderDiffViewer } from '/assets/js/diff.js';
+    import { COMMON_TIMEZONES, zonedDateTimeToUtcIso } from '/assets/js/timezone.js';
+
+    const session = await initAppShell('timeline', 'Smart Timeline');
+    let selectedVersionFiles = [];
+    let activeTimeline = null;
+    let activeVersions = [];
+    let currentCompareIdx = 1; // index into activeVersions (1..n-1)
+    let defaultTz = session?.user?.default_timezone || 'Asia/Kolkata';
+
+    if (session) {
+      await Promise.all([loadRepos(), loadTimelines()]);
+    }
+
+    async function loadRepos() {
+      const repoSel = document.getElementById('tl-repo');
+      const res = await apiRequest('/api/github/repositories');
+      const repos = res.repositories.filter((r) => r.is_selected);
+      if (!repos.length) {
+        repoSel.innerHTML = '<option value="">Connect a GitHub repository first</option>';
+        return;
+      }
+      repoSel.innerHTML = repos.map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.full_name)}</option>`).join('');
+      repoSel.addEventListener('change', () => loadBranches(repoSel.value));
+      await loadBranches(repoSel.value);
+    }
+
+    async function loadBranches(repoId) {
+      const brSel = document.getElementById('tl-branch');
+      if (!repoId) return;
+      try {
+        const res = await apiRequest(`/api/github/repositories/${repoId}/branches`);
+        brSel.innerHTML = (res.branches.length ? res.branches : [{ name: res.repository.default_branch }])
+          .map((b) => `<option value="${escapeHtml(b.name)}">${escapeHtml(b.name)}</option>`)
+          .join('');
+      } catch {
+        brSel.innerHTML = '<option value="main">main</option>';
+      }
+    }
+
+    document.getElementById('tl-files').addEventListener('change', (e) => {
+      selectedVersionFiles = Array.from(e.target.files || []);
+      const container = document.getElementById('tl-version-inputs');
+      document.getElementById('create-tl-btn').disabled = selectedVersionFiles.length < 2;
+      if (!selectedVersionFiles.length) {
+        container.innerHTML = '';
+        return;
+      }
+      container.innerHTML = selectedVersionFiles
+        .map(
+          (f, i) => `
+          <div class="card" style="padding:12px;margin-bottom:8px;background:var(--bg-secondary);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong>Version ${i + 1}: <span class="mono">${escapeHtml(f.name)}</span></strong>
+              <span class="badge">${f.size} B</span>
+            </div>
+            <div class="grid grid-2">
+              <input class="input ver-msg" placeholder="Commit message for v${i + 1}" value="Checkpoint ${i + 1}: ${escapeHtml(f.name)}" />
+              <input class="input ver-desc" placeholder="Description of real changes in this version" />
+            </div>
+          </div>`
+        )
+        .join('');
+    });
+
+    document.getElementById('create-tl-btn').addEventListener('click', async () => {
+      const repoId = document.getElementById('tl-repo').value;
+      const branch = document.getElementById('tl-branch').value;
+      const targetPath = document.getElementById('tl-target-path').value.trim();
+      const title = document.getElementById('tl-title').value.trim() || `Timeline for ${targetPath}`;
+      if (!repoId || !targetPath) return showToast('Select repository and enter target file path.', 'warning');
+
+      const btn = document.getElementById('create-tl-btn');
+      btn.disabled = true;
+      btn.textContent = 'Uploading & Diffing...';
+
+      try {
+        const filesPayload = await Promise.all(
+          selectedVersionFiles.map(async (f, i) => ({
+            file_path: `v${i + 1}-${f.name}`,
+            file_name: f.name,
+            content: await f.text(),
+          }))
+        );
+
+        const uploadRes = await apiRequest('/api/uploads/projects', {
+          method: 'POST',
+          body: { project_name: `Timeline: ${title}`, repository_id: repoId, files: filesPayload },
+        });
+
+        const msgInputs = document.querySelectorAll('.ver-msg');
+        const descInputs = document.querySelectorAll('.ver-desc');
+        const versionsPayload = uploadRes.files.map((uf, i) => ({
+          file_id: uf.id,
+          version_name: selectedVersionFiles[i].name,
+          commit_message: msgInputs[i].value.trim(),
+          version_description: descInputs[i].value.trim(),
+        }));
+
+        const tlRes = await apiRequest('/api/timelines', {
+          method: 'POST',
+          body: { repository_id: repoId, branch_name: branch, target_file_path: targetPath, title, versions: versionsPayload },
+        });
+
+        showToast('Smart Timeline created with verified diffs.', 'success');
+        await loadTimelines();
+        await openTimeline(tlRes.timeline.id);
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Compare Versions & Build Timeline';
+      }
+    });
+
+    async function loadTimelines() {
+      const list = document.getElementById('tl-list');
+      const res = await apiRequest('/api/timelines');
+      if (!res.timelines.length) {
+        list.innerHTML = '<div class="alert">No timelines created yet.</div>';
+        return;
+      }
+      list.innerHTML = res.timelines
+        .map(
+          (t) => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);gap:12px;">
+            <div>
+              <strong>${escapeHtml(t.title)}</strong>
+              <div class="mono" style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(t.repository_name)}:${escapeHtml(t.branch_name)} &rarr; ${escapeHtml(t.target_file_path)} (${t.version_count} versions)</div>
+            </div>
+            <button class="btn btn-secondary btn-sm open-tl-btn" data-id="${escapeHtml(t.id)}">Inspect &amp; Schedule</button>
+          </div>`
+        )
+        .join('');
+      list.querySelectorAll('.open-tl-btn').forEach((b) => b.addEventListener('click', () => openTimeline(b.dataset.id)));
+    }
+
+    async function openTimeline(timelineId) {
+      const res = await apiRequest(`/api/timelines/${timelineId}`);
+      activeTimeline = res.timeline;
+      activeVersions = res.versions;
+      currentCompareIdx = activeVersions.length > 1 ? 1 : 0;
+
+      document.getElementById('tl-viewer-card').style.display = 'block';
+      document.getElementById('tl-viewer-title').textContent = `${activeTimeline.title} (${activeTimeline.target_file_path})`;
+
+      const sel = document.getElementById('compare-select');
+      sel.innerHTML = activeVersions
+        .map((v, i) => `<option value="${i}">v${v.version_order}: ${escapeHtml(v.version_name)}</option>`)
+        .join('');
+      sel.value = String(currentCompareIdx);
+      sel.onchange = () => {
+        currentCompareIdx = Number(sel.value);
+        loadComparison();
+      };
+
+      document.getElementById('prev-ver-btn').onclick = () => {
+        if (currentCompareIdx > 0) {
+          currentCompareIdx--;
+          sel.value = String(currentCompareIdx);
+          loadComparison();
+        }
+      };
+      document.getElementById('next-ver-btn').onclick = () => {
+        if (currentCompareIdx < activeVersions.length - 1) {
+          currentCompareIdx++;
+          sel.value = String(currentCompareIdx);
+          loadComparison();
+        }
+      };
+
+      renderScheduleRows();
+      await loadComparison();
+    }
+
+    async function loadComparison() {
+      const toVer = activeVersions[currentCompareIdx];
+      const fromVer = currentCompareIdx > 0 ? activeVersions[currentCompareIdx - 1] : null;
+      const fromOrder = fromVer ? fromVer.version_order : 0;
+      const res = await apiRequest(`/api/timelines/${activeTimeline.id}/compare?from=${fromOrder}&to=${toVer.version_order}`);
+
+      const s = res.diff.stats;
+      document.getElementById('tl-diff-stats').innerHTML = `
+        <span class="badge badge-success">+${s.added} added</span>
+        <span class="badge badge-danger">-${s.removed} removed</span>
+        <span class="badge">${s.modifiedSections} modified section(s)</span>
+        <span class="badge">${s.unchanged} unchanged lines</span>
+      `;
+      renderDiffViewer(document.getElementById('tl-diff-container'), res.diff);
+    }
+
+    function renderScheduleRows() {
+      const container = document.getElementById('tl-schedule-rows');
+      const base = new Date(Date.now() + 20 * 60000);
+      const pad = (n) => String(n).padStart(2, '0');
+      const tzOpts = COMMON_TIMEZONES.map((z) => `<option value="${z}" ${z === defaultTz ? 'selected' : ''}>${z}</option>`).join('');
+
+      container.innerHTML = activeVersions
+        .map((v, idx) => {
+          const dt = new Date(base.getTime() + idx * 3600 * 1000);
+          const dateStr = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+          const timeStr = `${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+          return `
+            <div class="card tl-sched-row" data-version-id="${escapeHtml(v.id)}" style="padding:14px;margin-bottom:10px;background:var(--bg-secondary);">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <strong>Checkpoint ${v.version_order}: <span class="mono">${escapeHtml(v.version_name)}</span></strong>
+                ${v.job_status ? `<span class="badge badge-accent">${escapeHtml(v.job_status)}</span>` : ''}
+              </div>
+              <div class="grid grid-4">
+                <input type="date" class="input tl-date" value="${dateStr}" />
+                <input type="time" class="input tl-time" value="${timeStr}" />
+                <select class="select tl-tz">${tzOpts}</select>
+                <input type="text" class="input tl-msg" value="${escapeHtml(v.commit_message)}" placeholder="Commit message" />
+              </div>
+            </div>`;
+        })
+        .join('');
+    }
+
+    document.getElementById('schedule-tl-btn').addEventListener('click', async () => {
+      if (!activeTimeline) return;
+      const rows = document.querySelectorAll('.tl-sched-row');
+      const schedules = Array.from(rows).map((row) => ({
+        version_id: row.dataset.versionId,
+        scheduled_at_utc: zonedDateTimeToUtcIso(
+          row.querySelector('.tl-date').value,
+          row.querySelector('.tl-time').value,
+          row.querySelector('.tl-tz').value
+        ),
+        timezone: row.querySelector('.tl-tz').value,
+        commit_message: row.querySelector('.tl-msg').value.trim(),
+      }));
+
+      try {
+        await apiRequest(`/api/timelines/${activeTimeline.id}/schedule`, {
+          method: 'POST',
+          body: {
+            schedules,
+            publish_first_now: document.getElementById('tl-pub-first-now').checked,
+          },
+        });
+        showToast('Smart Timeline checkpoints scheduled!', 'success');
+        openTimeline(activeTimeline.id);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  </script>
+</body>
+</html>
