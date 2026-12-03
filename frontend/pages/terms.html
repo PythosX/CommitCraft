@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terms of Service — CommitCraft</title>
+  <meta name="description" content="CommitCraft Terms of Service governing authentic GitHub publishing, scheduled commits, and one-time feature unlock codes." />
+  <link rel="canonical" href="https://commitcraft.in/pages/terms.html" />
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="container section" style="max-width:820px;">
+    <h1>Terms of Service</h1>
+    <p style="color:var(--text-muted);">Effective Date: December 2026 &middot; Domain: commitcraft.in</p>
+
+    <div class="card" style="display:flex;flex-direction:column;gap:18px;">
+      <section><h3>1. Acceptable Use &amp; Commit Authenticity</h3><p style="color:var(--text-muted);">CommitCraft is a developer publishing and scheduling tool. Users may only upload and publish code they are authorized to commit to target repositories. Scheduled commit timestamps reflect publication time on GitHub, not original authoring time.</p></section>
+      <section><h3>2. Prohibited Activity</h3><p style="color:var(--text-muted);">Uploading malware, attempting path traversal or unauthorized access, brute-forcing feature unlock codes, or abusing GitHub API rate limits is strictly prohibited.</p></section>
+      <section><h3>3. Feature Unlock Codes</h3><p style="color:var(--text-muted);">Access codes are single-use, non-transferable once redeemed, and unlock only the feature configured for that code. Unused expired or revoked codes cannot be redeemed.</p></section>
+      <section><h3>4. Repository Integrity</h3><p style="color:var(--text-muted);">CommitCraft checks branch references without forcing overwrites. Users remain responsible for reviewing repository branch protections and merge state before retrying conflicted jobs.</p></section>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script type="module">
+    import { renderPublicShell } from '/assets/js/layout.js';
+    renderPublicShell('/pages/terms.html');
+  </script>
+</body>
+</html>
