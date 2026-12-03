@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — CommitCraft</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <div id="gh-banner" style="display:none;margin-bottom:20px;"></div>
+
+        <!-- Overview Metric Cards -->
+        <section class="grid grid-4" style="margin-bottom:24px;" id="metrics-grid">
+          <div class="card"><div class="skeleton" style="height:56px;"></div></div>
+          <div class="card"><div class="skeleton" style="height:56px;"></div></div>
+          <div class="card"><div class="skeleton" style="height:56px;"></div></div>
+          <div class="card"><div class="skeleton" style="height:56px;"></div></div>
+        </section>
+
+        <div class="grid grid-2" style="margin-bottom:24px;">
+          <section class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+              <h2 style="margin:0;font-size:1.1rem;">Upcoming Scheduled Jobs</h2>
+              <a href="/app/scheduler.html" class="btn btn-primary btn-sm">Schedule Files</a>
+            </div>
+            <div id="upcoming-jobs"><div class="skeleton" style="height:120px;"></div></div>
+          </section>
+
+          <section class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+              <h2 style="margin:0;font-size:1.1rem;">Recent Publishing Activity</h2>
+              <a href="/app/history.html" class="btn btn-ghost btn-sm">View All</a>
+            </div>
+            <div id="recent-activity"><div class="skeleton" style="height:120px;"></div></div>
+          </section>
+        </div>
+
+        <div class="grid grid-3">
+          <section class="card">
+            <h3 style="margin-top:0;">Quick Upload</h3>
+            <p style="color:var(--text-muted);font-size:0.9rem;">Upload a folder, ZIP archive, or individual files and publish immediately or on a schedule.</p>
+            <a href="/app/upload.html" class="btn btn-secondary btn-sm">Open Upload Center</a>
+          </section>
+          <section class="card">
+            <h3 style="margin-top:0;">Connected Repositories</h3>
+            <div id="repo-overview"><div class="skeleton" style="height:60px;"></div></div>
+          </section>
+          <section class="card">
+            <h3 style="margin-top:0;">Feature Access Status</h3>
+            <div id="feature-status"><div class="skeleton" style="height:60px;"></div></div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initAppShell } from '/assets/js/layout.js';
+    import { apiRequest } from '/assets/js/api.js';
+    import { escapeHtml, formatRemainingTime, showToast, statusBadge } from '/assets/js/ui.js';
+    import { formatInTimezone } from '/assets/js/timezone.js';
+
+    const session = await initAppShell('dashboard', 'Dashboard');
+    if (session) {
+      loadDashboard(session);
+    }
+
+    async function loadDashboard(sess) {
+      try {
+        const data = await apiRequest('/api/dashboard/summary');
+        const m = data.metrics;
+        const tz = sess.user.default_timezone || 'Asia/Kolkata';
+
+        if (!data.github?.connected) {
+          const banner = document.getElementById('gh-banner');
+          banner.className = 'alert alert-warning';
+          banner.style.display = 'flex';
+          banner.style.justifyContent = 'space-between';
+          banner.style.alignItems = 'center';
+          banner.style.flexWrap = 'wrap';
+          banner.style.gap = '12px';
+          banner.innerHTML = `
+            <span><strong>Connect GitHub:</strong> Link your GitHub account to sync repositories and publish scheduled commits.</span>
+            <a href="/app/repositories.html" class="btn btn-primary btn-sm">Connect GitHub</a>
+          `;
+        }
+
+        document.getElementById('metrics-grid').innerHTML = `
+          <div class="card"><div style="color:var(--text-muted);font-size:0.82rem;">Connected Repositories</div><div style="font-size:1.8rem;font-weight:700;margin-top:6px;">${m.connected_repositories}</div></div>
+          <div class="card"><div style="color:var(--text-muted);font-size:0.82rem;">Total Files Published</div><div style="font-size:1.8rem;font-weight:700;margin-top:6px;color:var(--accent);">${m.total_files_published}</div></div>
+          <div class="card"><div style="color:var(--text-muted);font-size:0.82rem;">Pending Scheduled Jobs</div><div style="font-size:1.8rem;font-weight:700;margin-top:6px;">${m.pending_scheduled_jobs}</div></div>
+          <div class="card"><div style="color:var(--text-muted);font-size:0.82rem;">Failed Jobs</div><div style="font-size:1.8rem;font-weight:700;margin-top:6px;color:${m.failed_publishing_jobs > 0 ? 'var(--danger)' : 'var(--success)'};">${m.failed_publishing_jobs}</div></div>
+        `;
+
+        const upEl = document.getElementById('upcoming-jobs');
+        if (!data.upcomingJobs.length) {
+          upEl.innerHTML = `<div class="alert">No upcoming scheduled jobs yet. Upload files and schedule them from the <a href="/app/scheduler.html">Smart File Scheduler</a>.</div>`;
+        } else {
+          upEl.innerHTML = data.upcomingJobs
+            .map(
+              (j) => `
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);gap:12px;">
+                <div style="min-width:0;">
+                  <div class="mono" style="font-size:0.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(j.target_path || j.commit_message)}</div>
+                  <div style="color:var(--text-muted);font-size:0.78rem;">${escapeHtml(j.repository_name)} (${escapeHtml(j.branch_name)}) &middot; ${formatInTimezone(j.scheduled_at_utc, j.timezone || tz)}</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                  <span class="badge">${formatRemainingTime(j.scheduled_at_utc)}</span>
+                  ${statusBadge(j.status)}
+                </div>
+              </div>`
+            )
+            .join('');
+        }
+
+        const actEl = document.getElementById('recent-activity');
+        if (!data.recentActivity.length) {
+          actEl.innerHTML = `<div class="alert">No publishing activity yet. Your commit history and execution logs will appear here.</div>`;
+        } else {
+          actEl.innerHTML = data.recentActivity
+            .map(
+              (a) => `
+              <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+                <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
+                  ${statusBadge(a.status)}
+                  <span style="color:var(--text-subtle);font-size:0.76rem;">${formatInTimezone(a.created_at, tz)}</span>
+                </div>
+                <div style="font-size:0.84rem;margin-top:4px;">${escapeHtml(a.message)}</div>
+                ${a.resulting_commit_url ? `<a href="${escapeHtml(a.resulting_commit_url)}" target="_blank" rel="noopener" class="mono" style="font-size:0.78rem;">Commit ${(a.commit_sha || '').slice(0, 7)} &#8599;</a>` : ''}
+              </div>`
+            )
+            .join('');
+        }
+
+        const repoEl = document.getElementById('repo-overview');
+        if (!data.repositories.length) {
+          repoEl.innerHTML = `<p style="color:var(--text-muted);font-size:0.88rem;">No repositories selected yet.</p><a href="/app/repositories.html" class="btn btn-secondary btn-sm">Manage Repositories</a>`;
+        } else {
+          repoEl.innerHTML = data.repositories
+            .map((r) => `<div style="font-size:0.86rem;padding:4px 0;"><span class="mono">${escapeHtml(r.full_name)}</span> <span class="badge">${escapeHtml(r.default_branch)}</span></div>`)
+            .join('') + `<a href="/app/repositories.html" class="btn btn-ghost btn-sm" style="margin-top:10px;">Manage Repositories</a>`;
+        }
+
+        const featEl = document.getElementById('feature-status');
+        featEl.innerHTML = `
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
+            ${(data.unlockedFeatures || []).map((slug) => `<span class="badge badge-accent">${escapeHtml(slug)}</span>`).join('')}
+          </div>
+          <a href="/app/unlock.html" class="btn btn-secondary btn-sm">Redeem Access Code</a>
+        `;
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+  </script>
+</body>
+</html>
