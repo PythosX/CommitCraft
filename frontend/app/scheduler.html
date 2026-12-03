@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart File Scheduler — CommitCraft</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="card" style="margin-bottom:24px;">
+          <h2 style="margin-top:0;">Configure Target &amp; Publishing Mode</h2>
+          <div class="grid grid-3">
+            <div class="form-group">
+              <label class="form-label" for="sched-project">Uploaded Project</label>
+              <select class="select" id="sched-project"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="sched-repo">GitHub Repository</label>
+              <select class="select" id="sched-repo"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="sched-branch">Target Branch</label>
+              <select class="select" id="sched-branch"></select>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+            <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="radio" name="pub-mode" value="independent" checked />
+              <span><strong>Schedule every file independently</strong></span>
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="radio" name="pub-mode" value="immediate" />
+              <span><strong>Publish all files immediately</strong> (single commit)</span>
+            </label>
+          </div>
+        </section>
+
+        <section id="immediate-panel" class="card" style="display:none;margin-bottom:24px;">
+          <h3 style="margin-top:0;">Immediate Publishing Commit</h3>
+          <div class="form-group">
+            <label class="form-label" for="imm-msg">Commit Message</label>
+            <input class="input" id="imm-msg" type="text" placeholder="Initial project upload" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="imm-desc">Commit Description (Optional)</label>
+            <textarea class="textarea" id="imm-desc" placeholder="Describe the changes in this upload..."></textarea>
+          </div>
+          <button class="btn btn-primary" id="confirm-imm-btn">Publish All Files Now</button>
+        </section>
+
+        <section id="independent-panel" class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+            <div>
+              <h2 style="margin:0;">Per-File Schedule Matrix</h2>
+              <p style="margin:4px 0 0;color:var(--text-muted);font-size:0.86rem;">Assign an independent date, time, timezone, and commit message to each file.</p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button class="btn btn-secondary btn-sm" id="stagger-1h-btn">Auto-Stagger (+1h each)</button>
+              <button class="btn btn-secondary btn-sm" id="preview-sched-btn">Preview Schedule</button>
+              <button class="btn btn-primary btn-sm" id="confirm-sched-btn">Confirm &amp; Schedule</button>
+            </div>
+          </div>
+
+          <div id="files-schedule-table"><div class="skeleton" style="height:140px;"></div></div>
+        </section>
+
+        <section id="schedule-preview-card" class="card" style="display:none;margin-top:24px;">
+          <h3 style="margin-top:0;">Schedule Preview</h3>
+          <div id="schedule-preview-body"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initAppShell } from '/assets/js/layout.js';
+    import { apiRequest } from '/assets/js/api.js';
+    import { escapeHtml, formatBytes, showToast } from '/assets/js/ui.js';
+    import { COMMON_TIMEZONES, formatInTimezone, zonedDateTimeToUtcIso } from '/assets/js/timezone.js';
+
+    const session = await initAppShell('scheduler', 'Smart File Scheduler');
+    const urlParams = new URLSearchParams(window.location.search);
+    let currentFiles = [];
+    let defaultTz = session?.user?.default_timezone || 'Asia/Kolkata';
+
+    if (session) {
+      await Promise.all([loadProjects(), loadRepositories()]);
+    }
+
+    document.querySelectorAll('input[name="pub-mode"]').forEach((r) => {
+      r.addEventListener('change', () => {
+        const mode = document.querySelector('input[name="pub-mode"]:checked').value;
+        document.getElementById('immediate-panel').style.display = mode === 'immediate' ? 'block' : 'none';
+        document.getElementById('independent-panel').style.display = mode === 'independent' ? 'block' : 'none';
+      });
+    });
+
+    async function loadProjects() {
+      const sel = document.getElementById('sched-project');
+      const res = await apiRequest('/api/uploads/projects');
+      if (!res.projects.length) {
+        sel.innerHTML = '<option value="">No uploaded projects found</option>';
+        document.getElementById('files-schedule-table').innerHTML =
+          '<div class="alert">Upload a project first in the <a href="/app/upload.html">Upload Center</a>.</div>';
+        return;
+      }
+      sel.innerHTML = res.projects
+        .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.project_name)} (${p.total_files} files)</option>`)
+        .join('');
+
+      const reqProj = urlParams.get('project');
+      if (reqProj && res.projects.some((p) => p.id === reqProj)) sel.value = reqProj;
+      sel.addEventListener('change', () => loadProjectFiles(sel.value));
+      await loadProjectFiles(sel.value);
+    }
+
+    async function loadRepositories() {
+      const repoSel = document.getElementById('sched-repo');
+      const res = await apiRequest('/api/github/repositories');
+      const repos = res.repositories.filter((r) => r.is_selected);
+      if (!repos.length) {
+        repoSel.innerHTML = '<option value="">Connect & select a repository first</option>';
+        return;
+      }
+      repoSel.innerHTML = repos.map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.full_name)}</option>`).join('');
+      repoSel.addEventListener('change', () => loadBranches(repoSel.value));
+      await loadBranches(repoSel.value);
+    }
+
+    async function loadBranches(repoId) {
+      const brSel = document.getElementById('sched-branch');
+      if (!repoId) return;
+      try {
+        const res = await apiRequest(`/api/github/repositories/${repoId}/branches`);
+        if (res.branches.length) {
+          brSel.innerHTML = res.branches.map((b) => `<option value="${escapeHtml(b.name)}">${escapeHtml(b.name)}</option>`).join('');
+        } else {
+          brSel.innerHTML = `<option value="${escapeHtml(res.repository.default_branch)}">${escapeHtml(res.repository.default_branch)} (new)</option>`;
+        }
+      } catch (err) {
+        brSel.innerHTML = '<option value="main">main</option>';
+      }
+    }
+
+    async function loadProjectFiles(projectId) {
+      const container = document.getElementById('files-schedule-table');
+      if (!projectId) return;
+      const res = await apiRequest(`/api/uploads/projects/${projectId}`);
+      currentFiles = res.files.filter((f) => !f.storage_deleted);
+      if (!currentFiles.length) {
+        container.innerHTML = '<div class="alert">This project has no remaining pending files.</div>';
+        return;
+      }
+
+      const nowPlus10 = new Date(Date.now() + 15 * 60000);
+      const pad = (n) => String(n).padStart(2, '0');
+      const defaultDate = `${nowPlus10.getFullYear()}-${pad(nowPlus10.getMonth() + 1)}-${pad(nowPlus10.getDate())}`;
+      const defaultTime = `${pad(nowPlus10.getHours())}:${pad(nowPlus10.getMinutes())}`;
+
+      const tzOpts = COMMON_TIMEZONES.map((z) => `<option value="${z}" ${z === defaultTz ? 'selected' : ''}>${z}</option>`).join('');
+
+      container.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>File Path</th><th>Size</th><th>Date</th><th>Time</th><th>Timezone</th><th>Commit Message</th></tr>
+            </thead>
+            <tbody>
+              ${currentFiles
+                .map(
+                  (f, idx) => `
+                <tr data-file-id="${escapeHtml(f.id)}">
+                  <td class="mono" style="font-size:0.82rem;">${escapeHtml(f.file_path)}</td>
+                  <td>${formatBytes(f.file_size)}</td>
+                  <td><input type="date" class="input sched-date" value="${defaultDate}" style="min-width:140px;" /></td>
+                  <td><input type="time" class="input sched-time" value="${defaultTime}" style="min-width:115px;" /></td>
+                  <td><select class="select sched-tz" style="min-width:145px;">${tzOpts}</select></td>
+                  <td><input type="text" class="input sched-msg" value="Add ${escapeHtml(f.file_path)}" style="min-width:210px;" /></td>
+                </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    document.getElementById('stagger-1h-btn').addEventListener('click', () => {
+      const rows = document.querySelectorAll('#files-schedule-table tbody tr');
+      const base = new Date(Date.now() + 30 * 60000);
+      const pad = (n) => String(n).padStart(2, '0');
+      rows.forEach((tr, idx) => {
+        const dt = new Date(base.getTime() + idx * 3600 * 1000);
+        tr.querySelector('.sched-date').value = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+        tr.querySelector('.sched-time').value = `${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+      });
+      showToast('Staggered files by +1 hour increments.', 'info');
+    });
+
+    function collectScheduleItems() {
+      const rows = document.querySelectorAll('#files-schedule-table tbody tr');
+      return Array.from(rows).map((tr) => {
+        const fileId = tr.dataset.fileId;
+        const file = currentFiles.find((f) => f.id === fileId);
+        const dateVal = tr.querySelector('.sched-date').value;
+        const timeVal = tr.querySelector('.sched-time').value;
+        const tzVal = tr.querySelector('.sched-tz').value;
+        const msg = tr.querySelector('.sched-msg').value.trim();
+        const utcIso = zonedDateTimeToUtcIso(dateVal, timeVal, tzVal);
+        return {
+          file_id: fileId,
+          target_path: file.file_path,
+          scheduled_at_utc: utcIso,
+          timezone: tzVal,
+          commit_message: msg,
+        };
+      });
+    }
+
+    document.getElementById('preview-sched-btn').addEventListener('click', () => {
+      const items = collectScheduleItems();
+      const card = document.getElementById('schedule-preview-card');
+      const body = document.getElementById('schedule-preview-body');
+      card.style.display = 'block';
+      body.innerHTML = items
+        .map(
+          (it) => `<div style="padding:8px 0;border-bottom:1px solid var(--border);">
+            <span class="mono">${escapeHtml(it.target_path)}</span> &rarr; <strong>${formatInTimezone(it.scheduled_at_utc, it.timezone)}</strong> (${escapeHtml(it.timezone)}) &mdash; <em>${escapeHtml(it.commit_message)}</em>
+          </div>`
+        )
+        .join('');
+    });
+
+    document.getElementById('confirm-sched-btn').addEventListener('click', async () => {
+      const projectId = document.getElementById('sched-project').value;
+      const repositoryId = document.getElementById('sched-repo').value;
+      const branchName = document.getElementById('sched-branch').value;
+      if (!projectId || !repositoryId) return showToast('Select both a project and a GitHub repository.', 'warning');
+
+      try {
+        const items = collectScheduleItems();
+        const res = await apiRequest(`/api/scheduler/projects/${projectId}/schedule`, {
+          method: 'POST',
+          body: { repository_id: repositoryId, branch_name: branchName, mode: 'independent', items },
+        });
+        showToast(`Scheduled ${res.jobs.length} independent file job(s).`, 'success');
+        window.location.href = '/app/jobs.html';
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    document.getElementById('confirm-imm-btn').addEventListener('click', async () => {
+      const projectId = document.getElementById('sched-project').value;
+      const repositoryId = document.getElementById('sched-repo').value;
+      const branchName = document.getElementById('sched-branch').value;
+      const commitMessage = document.getElementById('imm-msg').value.trim();
+      const commitDescription = document.getElementById('imm-desc').value.trim();
+      if (!projectId || !repositoryId) return showToast('Select a project and repository.', 'warning');
+
+      try {
+        const res = await apiRequest(`/api/scheduler/projects/${projectId}/schedule`, {
+          method: 'POST',
+          body: {
+            repository_id: repositoryId,
+            branch_name: branchName,
+            mode: 'immediate',
+            commit_message: commitMessage,
+            commit_description: commitDescription,
+          },
+        });
+        if (res.execution?.ok) {
+          showToast(`Published immediately! Commit ${res.execution.commitSha.slice(0, 7)}`, 'success');
+          window.location.href = '/app/history.html';
+        } else {
+          showToast(res.execution?.error || 'Immediate publish failed.', 'error');
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  </script>
+</body>
+</html>
