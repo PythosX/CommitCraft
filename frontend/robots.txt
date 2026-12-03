@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /pages/login
+Disallow: /pages/register
+
+Sitemap: https://commitcraft.in/sitemap.xml
