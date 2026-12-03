@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Repositories — CommitCraft</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="card" style="margin-bottom:24px;" id="gh-connection-card">
+          <div class="skeleton" style="height:80px;"></div>
+        </section>
+
+        <section class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+            <div>
+              <h2 style="margin:0;">GitHub Repositories</h2>
+              <p style="margin:4px 0 0;color:var(--text-muted);font-size:0.86rem;">Choose which repositories CommitCraft can target for scheduled publishing.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-secondary btn-sm" id="sync-repos-btn">Sync from GitHub</button>
+              <button class="btn btn-primary btn-sm" id="save-selection-btn">Save Repository Selection</button>
+            </div>
+          </div>
+          <div id="repos-table"><div class="skeleton" style="height:140px;"></div></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initAppShell } from '/assets/js/layout.js';
+    import { apiRequest } from '/assets/js/api.js';
+    import { escapeHtml, showToast } from '/assets/js/ui.js';
+
+    const session = await initAppShell('repositories', 'My Repositories');
+    if (session) {
+      renderConnectionCard(session);
+      loadRepositories(false);
+    }
+
+    function renderConnectionCard(sess) {
+      const card = document.getElementById('gh-connection-card');
+      const gh = sess.github;
+      if (gh?.connected) {
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;">
+            <div style="display:flex;align-items:center;gap:14px;">
+              ${gh.avatar_url ? `<img src="${escapeHtml(gh.avatar_url)}" alt="${escapeHtml(gh.username)}" style="width:48px;height:48px;border-radius:999px;border:1px solid var(--border-strong);" />` : ''}
+              <div>
+                <div style="font-size:1.05rem;font-weight:700;">Connected as @${escapeHtml(gh.username)}</div>
+                <div style="color:var(--text-muted);font-size:0.84rem;">Granted scopes: <span class="mono">${escapeHtml(gh.scopes || 'public_repo')}</span></div>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button class="btn btn-secondary btn-sm" id="reconnect-private-btn">Grant Private Repo Access</button>
+              <button class="btn btn-danger btn-sm" id="disconnect-gh-btn">Disconnect GitHub</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('reconnect-private-btn').addEventListener('click', () => startGithubConnect(true));
+        document.getElementById('disconnect-gh-btn').addEventListener('click', async () => {
+          if (!confirm('Disconnect GitHub and revoke CommitCraft OAuth grant?')) return;
+          try {
+            await apiRequest('/api/github/disconnect', { method: 'POST' });
+            showToast('GitHub account disconnected.', 'success');
+            window.location.reload();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+      } else {
+        card.innerHTML = `
+          <h2 style="margin-top:0;">Connect Your GitHub Account</h2>
+          <p style="color:var(--text-muted);">CommitCraft uses minimum required GitHub permissions. By default, only public repositories are requested; you may optionally enable private repositories below.</p>
+          <label style="display:inline-flex;align-items:center;gap:8px;margin-bottom:14px;cursor:pointer;">
+            <input type="checkbox" id="opt-private-repos" />
+            <span>Include private repository access (requests <span class="mono">repo</span> scope)</span>
+          </label>
+          <div>
+            <button class="btn btn-primary" id="connect-gh-btn">Connect GitHub via OAuth</button>
+          </div>
+        `;
+        document.getElementById('connect-gh-btn').addEventListener('click', () => {
+          const priv = document.getElementById('opt-private-repos').checked;
+          startGithubConnect(priv);
+        });
+      }
+    }
+
+    async function startGithubConnect(includePrivate) {
+      try {
+        const res = await apiRequest(
+          `/api/auth/github/start?mode=connect&private=${includePrivate ? '1' : '0'}&redirect=${encodeURIComponent('/app/repositories.html')}`
+        );
+        window.location.href = res.authorizeUrl;
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function loadRepositories(sync) {
+      const box = document.getElementById('repos-table');
+      try {
+        const res = await apiRequest(`/api/github/repositories?sync=${sync ? '1' : '0'}`);
+        if (!res.repositories.length) {
+          box.innerHTML = '<div class="alert">No repositories synced yet. Connect GitHub above and click "Sync from GitHub".</div>';
+          return;
+        }
+        box.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Allow</th><th>Repository</th><th>Visibility</th><th>Default Branch</th><th>Push Permission</th><th>Branches</th></tr>
+              </thead>
+              <tbody>
+                ${res.repositories
+                  .map(
+                    (r) => `
+                  <tr>
+                    <td><input type="checkbox" class="repo-select-cb" value="${escapeHtml(r.id)}" ${r.is_selected ? 'checked' : ''} /></td>
+                    <td class="mono"><strong>${escapeHtml(r.full_name)}</strong></td>
+                    <td>${r.is_private ? '<span class="badge badge-violet">Private</span>' : '<span class="badge">Public</span>'}</td>
+                    <td class="mono">${escapeHtml(r.default_branch)}</td>
+                    <td>${r.permissions?.push ? '<span class="badge badge-success">Write</span>' : '<span class="badge badge-warning">Read-only</span>'}</td>
+                    <td><button class="btn btn-ghost btn-sm inspect-branches-btn" data-id="${escapeHtml(r.id)}">Check Branches</button></td>
+                  </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+        box.querySelectorAll('.inspect-branches-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            try {
+              const info = await apiRequest(`/api/github/repositories/${btn.dataset.id}/branches`);
+              const names = info.branches.map((b) => b.name).join(', ') || (info.emptyRepo ? 'Empty repository (initial commit ready)' : 'None');
+              showToast(`Branches: ${names}`, 'info', 6000);
+            } catch (err) {
+              showToast(err.message, 'error');
+            }
+          });
+        });
+      } catch (err) {
+        box.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    document.getElementById('sync-repos-btn').addEventListener('click', () => loadRepositories(true));
+    document.getElementById('save-selection-btn').addEventListener('click', async () => {
+      const selectedIds = Array.from(document.querySelectorAll('.repo-select-cb:checked')).map((cb) => cb.value);
+      try {
+        await apiRequest('/api/github/repositories/select', { method: 'POST', body: { selectedIds } });
+        showToast(`Saved ${selectedIds.length} active repository selection(s).`, 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  </script>
+</body>
+</html>
