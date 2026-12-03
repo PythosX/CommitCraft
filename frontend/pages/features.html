@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Features — CommitCraft</title>
+  <meta name="description" content="Explore Smart File Scheduler, Smart Timeline code diffing, Commit Manager, and reliable GitHub publishing automation on CommitCraft." />
+  <link rel="canonical" href="https://commitcraft.in/pages/features.html" />
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="container section">
+    <div class="section-header">
+      <span class="badge badge-accent">Platform Features</span>
+      <h1>Precision GitHub Publishing, Engineered End-to-End</h1>
+      <p>Every feature is backed by real Cloudflare Workers, D1 transactions, R2 object storage, and the GitHub Git Database API.</p>
+    </div>
+
+    <div class="grid grid-2" style="margin-bottom:28px;">
+      <section class="card">
+        <span class="badge badge-accent">Feature A</span>
+        <h2>Smart File Scheduler</h2>
+        <p style="color:var(--text-muted);">Upload a single file, multiple files, a complete nested directory, or a ZIP archive. CommitCraft reconstructs the exact folder hierarchy and lets you schedule every file independently.</p>
+        <ul style="color:var(--text-muted);padding-left:20px;">
+          <li>Independent date, time, and IANA timezone per file (defaults to Asia/Kolkata).</li>
+          <li>Edit, pause, resume, or cancel any pending job before publication.</li>
+          <li>Automatic branch conflict detection prevents overwriting newer work.</li>
+          <li>Downloadable execution logs and direct GitHub commit links.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <span class="badge badge-violet">Feature B</span>
+        <h2>Smart Timeline</h2>
+        <p style="color:var(--text-muted);">Upload genuine versions of the same file (such as <span class="mono">app-v1.js</span>, <span class="mono">app-v2.js</span>, <span class="mono">app-final.js</span>) and turn real iterations into scheduled commit checkpoints.</p>
+        <ul style="color:var(--text-muted);padding-left:20px;">
+          <li>Line-by-line LCS diff engine highlighting added and removed lines.</li>
+          <li>Rejects identical adjacent versions so empty commits are never created.</li>
+          <li>Version descriptions and commit messages tailored per checkpoint.</li>
+          <li>Clear separation between original authoring time and scheduled GitHub publication time.</li>
+        </ul>
+      </section>
+    </div>
+
+    <div class="grid grid-3">
+      <section class="card">
+        <h3>Commit Manager</h3>
+        <p style="color:var(--text-muted);">Publish files in a single commit, file-by-file, folder-by-folder, or custom file bundles with full pre-flight previews.</p>
+      </section>
+      <section class="card">
+        <h3>Reliable Cron Engine</h3>
+        <p style="color:var(--text-muted);">Atomic D1 execution locks prevent duplicate commits, while exponential backoff handles GitHub API rate limits cleanly.</p>
+      </section>
+      <section class="card">
+        <h3>Security First</h3>
+        <p style="color:var(--text-muted);">AES-256-GCM encrypted GitHub credentials, PBKDF2 password hashing, CSRF protection, and ZIP path-traversal sanitization.</p>
+      </section>
+    </div>
+
+    <div style="text-align:center;margin-top:42px;">
+      <a href="/pages/register.html" class="btn btn-primary btn-lg">Create Free Account</a>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script type="module">
+    import { renderPublicShell } from '/assets/js/layout.js';
+    renderPublicShell('/pages/features.html');
+  </script>
+</body>
+</html>
