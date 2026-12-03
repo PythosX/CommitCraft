@@ -1,0 +1,56 @@
+name = "commitcraft-api"
+main = "src/index.js"
+compatibility_date = "2025-01-15"
+compatibility_flags = ["nodejs_compat"]
+
+# Custom domain route for api.commitcraft.in (configure in Cloudflare Dashboard or uncomment)
+# routes = [
+#   { pattern = "api.commitcraft.in/*", zone_name = "commitcraft.in" }
+# ]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "commitcraft-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "STORAGE"
+bucket_name = "commitcraft-uploads"
+
+# Optional KV namespace for non-authoritative caching (rate-limit hints / repository cache)
+# [[kv_namespaces]]
+# binding = "CACHE"
+# id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+[triggers]
+# Execute due scheduled publishing jobs every minute and clean up expired artifacts
+crons = ["* * * * *"]
+
+[vars]
+APP_ENV = "production"
+FRONTEND_ORIGIN = "https://commitcraft.in"
+API_ORIGIN = "https://api.commitcraft.in"
+GITHUB_CALLBACK_URL = "https://api.commitcraft.in/api/auth/github/callback"
+DEFAULT_TIMEZONE = "Asia/Kolkata"
+MAX_FILE_SIZE_BYTES = "5242880"
+MAX_PROJECT_SIZE_BYTES = "26214400"
+MAX_FILES_PER_PROJECT = "200"
+MAX_CONCURRENT_JOBS_PER_USER = "4"
+MAX_SCHEDULED_JOBS_FREE = "10"
+RETENTION_HOURS_PUBLISHED = "72"
+RETENTION_HOURS_EXPIRED_DRAFT = "168"
+SUPPORT_EMAIL_PLACEHOLDER = "support-placeholder@commitcraft.in"
+
+# Secrets to configure via `wrangler secret put` or Cloudflare Dashboard:
+# - SESSION_SECRET          (64+ hex/random chars)
+# - ENCRYPTION_KEY          (32-byte base64 or 64-char hex AES-256-GCM key)
+# - GITHUB_CLIENT_ID        (GitHub OAuth / App Client ID)
+# - GITHUB_CLIENT_SECRET    (GitHub OAuth / App Client Secret)
+# - GITHUB_APP_ID           (Optional: GitHub App ID if using App installation tokens)
+# - GITHUB_APP_PRIVATE_KEY  (Optional: GitHub App PEM private key)
+# - GITHUB_APP_SLUG         (Optional: GitHub App slug for installation URL)
+# - ADMIN_BOOTSTRAP_SECRET  (Used once with POST /api/admin/bootstrap or CLI script)
+# - EMAIL_WEBHOOK_URL       (Optional: Resend/MailChannels/email provider endpoint)
+# - EMAIL_API_KEY           (Optional: Email provider API key)
+# - EMAIL_FROM              (Optional: Verified sender address)
