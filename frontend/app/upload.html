@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Upload Center — CommitCraft</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <div class="grid grid-2" style="margin-bottom:24px;">
+          <section class="card">
+            <h2 style="margin-top:0;">Upload Files, Folders, or ZIP Archives</h2>
+            <p style="color:var(--text-muted);font-size:0.9rem;" id="limits-info">Loading account upload limits...</p>
+
+            <div class="form-group">
+              <label class="form-label" for="project-name">Project Label</label>
+              <input class="input" id="project-name" type="text" placeholder="e.g. portfolio-site-release" value="My Uploaded Project" />
+            </div>
+
+            <div id="dropzone" class="dropzone" tabindex="0">
+              <div style="font-size:1.05rem;font-weight:600;margin-bottom:6px;">Drag &amp; drop files, folders, or a .zip archive here</div>
+              <div style="color:var(--text-muted);font-size:0.86rem;margin-bottom:16px;">Nested folder structures are preserved automatically.</div>
+              <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary btn-sm" id="pick-files-btn">Select Files / ZIP</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="pick-folder-btn">Select Folder</button>
+              </div>
+              <input type="file" id="files-input" multiple style="display:none;" />
+              <input type="file" id="folder-input" webkitdirectory directory multiple style="display:none;" />
+            </div>
+
+            <div id="upload-progress-wrap" style="display:none;margin-top:16px;">
+              <div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:6px;">
+                <span id="upload-status-text">Uploading to Cloudflare R2...</span>
+                <span id="upload-pct">0%</span>
+              </div>
+              <div class="progress-bar"><div id="upload-bar" style="width:0%;"></div></div>
+            </div>
+
+            <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" id="start-upload-btn" disabled>Upload Project</button>
+              <button type="button" class="btn btn-ghost" id="clear-queue-btn">Clear Selection</button>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 style="margin-top:0;">Selected Files Preview (<span id="selected-count">0</span>)</h2>
+            <div id="selected-tree" style="max-height:360px;overflow:auto;">
+              <div class="alert">No files selected yet. Choose files, a complete folder, or a ZIP archive on the left.</div>
+            </div>
+          </section>
+        </div>
+
+        <section class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+            <h2 style="margin:0;">Uploaded Projects</h2>
+            <button class="btn btn-ghost btn-sm" id="refresh-projects-btn">Refresh</button>
+          </div>
+          <div id="projects-list"><div class="skeleton" style="height:100px;"></div></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initAppShell } from '/assets/js/layout.js';
+    import { apiRequest } from '/assets/js/api.js';
+    import { escapeHtml, formatBytes, showToast } from '/assets/js/ui.js';
+
+    const session = await initAppShell('upload', 'Upload Center');
+    let queuedFiles = []; // [{ file, relativePath }]
+
+    if (session) {
+      loadLimits();
+      loadProjects();
+    }
+
+    async function loadLimits() {
+      try {
+        const res = await apiRequest('/api/uploads/limits');
+        const l = res.limits;
+        document.getElementById('limits-info').textContent =
+          `Active limits: ${formatBytes(l.maxFileBytes)} per file · ${formatBytes(l.maxProjectBytes)} per project · up to ${l.maxFiles} files.`;
+      } catch {}
+    }
+
+    const filesInput = document.getElementById('files-input');
+    const folderInput = document.getElementById('folder-input');
+    const dropzone = document.getElementById('dropzone');
+    const startBtn = document.getElementById('start-upload-btn');
+
+    document.getElementById('pick-files-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      filesInput.click();
+    });
+    document.getElementById('pick-folder-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      folderInput.click();
+    });
+    document.getElementById('clear-queue-btn').addEventListener('click', () => {
+      queuedFiles = [];
+      renderSelection();
+    });
+
+    filesInput.addEventListener('change', () => addFileList(filesInput.files));
+    folderInput.addEventListener('change', () => addFileList(folderInput.files));
+
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('dragover');
+    });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      const items = e.dataTransfer?.items;
+      if (items && items.length && items[0].webkitGetAsEntry) {
+        const collected = [];
+        for (const item of items) {
+          const entry = item.webkitGetAsEntry();
+          if (entry) await traverseEntry(entry, '', collected);
+        }
+        queuedFiles.push(...collected);
+        renderSelection();
+      } else if (e.dataTransfer?.files?.length) {
+        addFileList(e.dataTransfer.files);
+      }
+    });
+
+    async function traverseEntry(entry, prefix, out) {
+      if (entry.isFile) {
+        await new Promise((resolve) => {
+          entry.file((file) => {
+            out.push({ file, relativePath: prefix ? `${prefix}/${file.name}` : file.name });
+            resolve();
+          });
+        });
+      } else if (entry.isDirectory) {
+        const reader = entry.createReader();
+        const readAll = () =>
+          new Promise((resolve) => {
+            reader.readEntries(async (entries) => {
+              if (!entries.length) return resolve();
+              for (const child of entries) {
+                await traverseEntry(child, prefix ? `${prefix}/${entry.name}` : entry.name, out);
+              }
+              await readAll();
+              resolve();
+            });
+          });
+        await readAll();
+      }
+    }
+
+    function addFileList(fileList) {
+      for (const f of Array.from(fileList)) {
+        const rel = f.webkitRelativePath || f.name;
+        queuedFiles.push({ file: f, relativePath: rel });
+      }
+      renderSelection();
+    }
+
+    function renderSelection() {
+      document.getElementById('selected-count').textContent = String(queuedFiles.length);
+      startBtn.disabled = queuedFiles.length === 0;
+      const box = document.getElementById('selected-tree');
+      if (!queuedFiles.length) {
+        box.innerHTML = '<div class="alert">No files selected yet.</div>';
+        return;
+      }
+      const rows = queuedFiles
+        .map((q) => {
+          const ext = q.relativePath.includes('.') ? '.' + q.relativePath.split('.').pop() : 'none';
+          const folder = q.relativePath.includes('/') ? q.relativePath.split('/').slice(0, -1).join('/') : '/';
+          return `
+            <tr>
+              <td class="mono">${escapeHtml(q.file.name)}</td>
+              <td>${escapeHtml(ext)}</td>
+              <td>${formatBytes(q.file.size)}</td>
+              <td class="mono" style="color:var(--text-muted);">${escapeHtml(folder)}</td>
+              <td><span class="badge badge-accent">Ready</span></td>
+            </tr>`;
+        })
+        .join('');
+      box.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Name</th><th>Ext</th><th>Size</th><th>Folder</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+
+    startBtn.addEventListener('click', async () => {
+      if (!queuedFiles.length) return;
+      startBtn.disabled = true;
+      const progWrap = document.getElementById('upload-progress-wrap');
+      const bar = document.getElementById('upload-bar');
+      const pct = document.getElementById('upload-pct');
+      progWrap.style.display = 'block';
+      bar.style.width = '35%';
+      pct.textContent = '35%';
+
+      try {
+        const fd = new FormData();
+        fd.append('project_name', document.getElementById('project-name').value.trim() || 'Uploaded Project');
+        const paths = queuedFiles.map((q) => q.relativePath);
+        fd.append('paths', JSON.stringify(paths));
+        for (const q of queuedFiles) {
+          fd.append('files', q.file, q.file.name);
+        }
+
+        bar.style.width = '75%';
+        pct.textContent = '75%';
+        const res = await apiRequest('/api/uploads/projects', { method: 'POST', body: fd });
+        bar.style.width = '100%';
+        pct.textContent = '100%';
+        showToast(`Uploaded ${res.files.length} file(s) to "${res.project.project_name}".`, 'success');
+        queuedFiles = [];
+        renderSelection();
+        await loadProjects();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        startBtn.disabled = queuedFiles.length === 0;
+        setTimeout(() => {
+          progWrap.style.display = 'none';
+          bar.style.width = '0%';
+        }, 1200);
+      }
+    });
+
+    document.getElementById('refresh-projects-btn').addEventListener('click', loadProjects);
+
+    async function loadProjects() {
+      const container = document.getElementById('projects-list');
+      try {
+        const res = await apiRequest('/api/uploads/projects');
+        if (!res.projects.length) {
+          container.innerHTML = '<div class="alert">No uploaded projects yet. Upload your first project above.</div>';
+          return;
+        }
+        container.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Project</th><th>Files</th><th>Total Size</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody>
+                ${res.projects
+                  .map(
+                    (p) => `
+                  <tr>
+                    <td><strong>${escapeHtml(p.project_name)}</strong></td>
+                    <td>${p.total_files}</td>
+                    <td>${formatBytes(p.total_bytes)}</td>
+                    <td><span class="badge">${escapeHtml(p.upload_status)}</span></td>
+                    <td style="display:flex;gap:8px;flex-wrap:wrap;">
+                      <a href="/app/scheduler.html?project=${encodeURIComponent(p.id)}" class="btn btn-primary btn-sm">Schedule Files</a>
+                      <a href="/app/commits.html?project=${encodeURIComponent(p.id)}" class="btn btn-secondary btn-sm">Commit Manager</a>
+                      <button class="btn btn-danger btn-sm delete-proj-btn" data-id="${escapeHtml(p.id)}">Delete</button>
+                    </td>
+                  </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+        container.querySelectorAll('.delete-proj-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            if (!confirm('Delete this uploaded project and its pending files?')) return;
+            try {
+              await apiRequest(`/api/uploads/projects/${btn.dataset.id}`, { method: 'DELETE' });
+              showToast('Project deleted.', 'success');
+              loadProjects();
+            } catch (err) {
+              showToast(err.message, 'error');
+            }
+          });
+        });
+      } catch (err) {
+        container.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
+      }
+    }
+  </script>
+</body>
+</html>
