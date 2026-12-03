@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Commit Manager — CommitCraft</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="card" style="margin-bottom:24px;">
+          <h2 style="margin-top:0;">Commit Organization Strategy</h2>
+          <div class="grid grid-4">
+            <div class="form-group">
+              <label class="form-label" for="cm-project">Uploaded Project</label>
+              <select class="select" id="cm-project"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="cm-repo">Repository</label>
+              <select class="select" id="cm-repo"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="cm-branch">Branch</label>
+              <select class="select" id="cm-branch"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="cm-strategy">Commit Mode</label>
+              <select class="select" id="cm-strategy">
+                <option value="single">Single Commit (All selected)</option>
+                <option value="file_wise">File-Wise Commits</option>
+                <option value="folder_wise">Folder-Wise Commits</option>
+                <option value="custom">Custom Commit Group</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="cm-files-selector" style="margin-bottom:16px;"></div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button class="btn btn-secondary" id="cm-preview-btn">Generate Commit Preview</button>
+          </div>
+        </section>
+
+        <section id="cm-preview-card" class="card" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+            <h2 style="margin:0;">Commit Preview (<span id="cm-commit-count">0</span>)</h2>
+            <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+              <label style="display:inline-flex;align-items:center;gap:8px;">
+                <input type="checkbox" id="cm-publish-now" checked />
+                <span>Publish immediately to GitHub</span>
+              </label>
+              <button class="btn btn-primary" id="cm-execute-btn">Execute Commits</button>
+            </div>
+          </div>
+          <div id="cm-commits-list"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initAppShell } from '/assets/js/layout.js';
+    import { apiRequest } from '/assets/js/api.js';
+    import { escapeHtml, formatBytes, showToast } from '/assets/js/ui.js';
+
+    const session = await initAppShell('commits', 'Commit Manager');
+    const urlParams = new URLSearchParams(window.location.search);
+    let projectFiles = [];
+    let previewedCommits = [];
+
+    if (session) {
+      await Promise.all([loadProjects(), loadRepositories()]);
+    }
+
+    async function loadProjects() {
+      const sel = document.getElementById('cm-project');
+      const res = await apiRequest('/api/uploads/projects');
+      if (!res.projects.length) {
+        sel.innerHTML = '<option value="">No uploaded projects</option>';
+        return;
+      }
+      sel.innerHTML = res.projects.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.project_name)}</option>`).join('');
+      const reqProj = urlParams.get('project');
+      if (reqProj && res.projects.some((p) => p.id === reqProj)) sel.value = reqProj;
+      sel.onchange = () => loadProjectFiles(sel.value);
+      await loadProjectFiles(sel.value);
+    }
+
+    async function loadRepositories() {
+      const sel = document.getElementById('cm-repo');
+      const res = await apiRequest('/api/github/repositories');
+      const repos = res.repositories.filter((r) => r.is_selected);
+      if (!repos.length) {
+        sel.innerHTML = '<option value="">No connected repositories</option>';
+        return;
+      }
+      sel.innerHTML = repos.map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.full_name)}</option>`).join('');
+      sel.onchange = () => loadBranches(sel.value);
+      await loadBranches(sel.value);
+    }
+
+    async function loadBranches(repoId) {
+      const brSel = document.getElementById('cm-branch');
+      if (!repoId) return;
+      try {
+        const res = await apiRequest(`/api/github/repositories/${repoId}/branches`);
+        brSel.innerHTML = (res.branches.length ? res.branches : [{ name: res.repository.default_branch }])
+          .map((b) => `<option value="${escapeHtml(b.name)}">${escapeHtml(b.name)}</option>`)
+          .join('');
+      } catch {
+        brSel.innerHTML = '<option value="main">main</option>';
+      }
+    }
+
+    async function loadProjectFiles(projectId) {
+      const box = document.getElementById('cm-files-selector');
+      if (!projectId) return;
+      const res = await apiRequest(`/api/uploads/projects/${projectId}`);
+      projectFiles = res.files.filter((f) => !f.storage_deleted);
+      box.innerHTML = `
+        <div style="font-size:0.86rem;font-weight:600;margin-bottom:8px;">Select Files to Include (${projectFiles.length})</div>
+        <div style="max-height:220px;overflow:auto;border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px;background:var(--bg-secondary);">
+          ${projectFiles
+            .map(
+              (f) => `
+            <label style="display:flex;align-items:center;gap:10px;padding:4px 0;cursor:pointer;">
+              <input type="checkbox" class="cm-file-cb" value="${escapeHtml(f.id)}" checked />
+              <span class="mono" style="font-size:0.84rem;">${escapeHtml(f.file_path)}</span>
+              <span style="color:var(--text-subtle);font-size:0.78rem;margin-left:auto;">${formatBytes(f.file_size)}</span>
+            </label>`
+            )
+            .join('')}
+        </div>
+      `;
+    }
+
+    document.getElementById('cm-preview-btn').addEventListener('click', async () => {
+      const projectId = document.getElementById('cm-project').value;
+      const strategy = document.getElementById('cm-strategy').value;
+      const fileIds = Array.from(document.querySelectorAll('.cm-file-cb:checked')).map((c) => c.value);
+      if (!projectId || !fileIds.length) return showToast('Select a project and at least one file.', 'warning');
+
+      try {
+        const body = { project_id: projectId, strategy, file_ids: fileIds };
+        if (strategy === 'custom') {
+          body.groups = [{ commit_message: 'Custom selected file bundle', file_ids: fileIds }];
+        }
+        const res = await apiRequest('/api/commits/preview', { method: 'POST', body });
+        previewedCommits = res.commits;
+        renderPreview();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    function renderPreview() {
+      document.getElementById('cm-preview-card').style.display = 'block';
+      document.getElementById('cm-commit-count').textContent = String(previewedCommits.length);
+      const list = document.getElementById('cm-commits-list');
+      list.innerHTML = previewedCommits
+        .map(
+          (c, i) => `
+          <div class="card cm-commit-item" data-idx="${i}" style="margin-bottom:12px;background:var(--bg-secondary);">
+            <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+              <strong>Commit #${i + 1}</strong>
+              <span class="badge">${c.files.length} file(s)</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Commit Message</label>
+              <input type="text" class="input cm-msg-input" value="${escapeHtml(c.commit_message)}" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Commit Description</label>
+              <input type="text" class="input cm-desc-input" value="${escapeHtml(c.commit_description || '')}" />
+            </div>
+            <div style="font-size:0.8rem;color:var(--text-muted);" class="mono">
+              Files: ${c.files.map((f) => escapeHtml(f.file_path)).join(', ')}
+            </div>
+          </div>`
+        )
+        .join('');
+    }
+
+    document.getElementById('cm-execute-btn').addEventListener('click', async () => {
+      const repoId = document.getElementById('cm-repo').value;
+      const branch = document.getElementById('cm-branch').value;
+      const publishNow = document.getElementById('cm-publish-now').checked;
+      if (!repoId) return showToast('Select a target repository.', 'warning');
+
+      const items = document.querySelectorAll('.cm-commit-item');
+      const commitsPayload = Array.from(items).map((el, i) => ({
+        commit_message: el.querySelector('.cm-msg-input').value.trim(),
+        commit_description: el.querySelector('.cm-desc-input').value.trim(),
+        file_ids: previewedCommits[i].files.map((f) => f.id),
+      }));
+
+      const btn = document.getElementById('cm-execute-btn');
+      btn.disabled = true;
+      btn.textContent = 'Executing...';
+      try {
+        const res = await apiRequest('/api/commits/execute', {
+          method: 'POST',
+          body: { repository_id: repoId, branch_name: branch, publish_now: publishNow, commits: commitsPayload },
+        });
+        const okCount = res.results.filter((r) => r.ok || r.status === 'Scheduled').length;
+        showToast(`Processed ${okCount}/${res.results.length} commit(s).`, okCount === res.results.length ? 'success' : 'warning');
+        window.location.href = publishNow ? '/app/history.html' : '/app/jobs.html';
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Execute Commits';
+      }
+    });
+  </script>
+</body>
+</html>
