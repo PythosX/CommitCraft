@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scheduled Jobs — CommitCraft</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <h2 style="margin:0;">Scheduled Jobs</h2>
+              <select class="select" id="jobs-filter" style="width:auto;">
+                <option value="all">All Statuses</option>
+                <option value="Scheduled">Scheduled</option>
+                <option value="Paused">Paused</option>
+                <option value="Processing">Processing</option>
+                <option value="Failed">Failed</option>
+                <option value="Published">Published</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-secondary btn-sm" id="refresh-jobs-btn">Refresh</button>
+              <a href="/app/scheduler.html" class="btn btn-primary btn-sm">+ Schedule New</a>
+            </div>
+          </div>
+
+          <div id="jobs-table"><div class="skeleton" style="height:140px;"></div></div>
+        </section>
+
+        <!-- Edit Pending Job Modal Panel -->
+        <section id="edit-job-card" class="card" style="display:none;margin-top:24px;border-color:var(--accent);">
+          <h3 style="margin-top:0;">Edit Pending Job <span class="mono" id="edit-job-id"></span></h3>
+          <div class="grid grid-3">
+            <div class="form-group">
+              <label class="form-label" for="edit-date">Publish Date</label>
+              <input class="input" type="date" id="edit-date" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="edit-time">Publish Time</label>
+              <input class="input" type="time" id="edit-time" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="edit-tz">Timezone</label>
+              <select class="select" id="edit-tz"></select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="edit-msg">Commit Message</label>
+            <input class="input" type="text" id="edit-msg" />
+          </div>
+          <div style="display:flex;gap:10px;">
+            <button class="btn btn-primary btn-sm" id="save-edit-btn">Save Changes</button>
+            <button class="btn btn-ghost btn-sm" id="cancel-edit-btn">Close</button>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initAppShell } from '/assets/js/layout.js';
+    import { apiRequest } from '/assets/js/api.js';
+    import { getApiBaseUrl } from '/assets/js/config.js';
+    import { escapeHtml, formatRemainingTime, showToast, statusBadge } from '/assets/js/ui.js';
+    import { formatInTimezone, populateTimezoneSelect, zonedDateTimeToUtcIso } from '/assets/js/timezone.js';
+
+    const session = await initAppShell('jobs', 'Scheduled Jobs');
+    let editingJobId = null;
+    let jobsCache = [];
+
+    if (session) {
+      loadJobs();
+    }
+
+    document.getElementById('jobs-filter').addEventListener('change', loadJobs);
+    document.getElementById('refresh-jobs-btn').addEventListener('click', loadJobs);
+
+    async function loadJobs() {
+      const status = document.getElementById('jobs-filter').value;
+      const box = document.getElementById('jobs-table');
+      try {
+        const res = await apiRequest(`/api/jobs?status=${encodeURIComponent(status)}`);
+        jobsCache = res.jobs;
+        if (!jobsCache.length) {
+          box.innerHTML = '<div class="alert">No jobs match the selected filter.</div>';
+          return;
+        }
+        box.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Target</th><th>Repository</th><th>Scheduled Time</th><th>Remaining</th><th>Status</th><th>Commit / Error</th><th>Actions</th></tr>
+              </thead>
+              <tbody>
+                ${jobsCache
+                  .map(
+                    (j) => `
+                  <tr>
+                    <td class="mono" style="font-size:0.82rem;">${escapeHtml(j.target_path || j.job_type)}</td>
+                    <td class="mono" style="font-size:0.82rem;">${escapeHtml(j.repository_name)}<br><span class="badge">${escapeHtml(j.branch_name)}</span></td>
+                    <td style="font-size:0.84rem;">${formatInTimezone(j.scheduled_at_utc, j.timezone)}<br><span style="color:var(--text-subtle);font-size:0.75rem;">${escapeHtml(j.timezone)}</span></td>
+                    <td>${['Scheduled', 'Paused'].includes(j.status) ? `<span class="badge">${formatRemainingTime(j.scheduled_at_utc)}</span>` : '—'}</td>
+                    <td>${statusBadge(j.status)}</td>
+                    <td style="max-width:260px;font-size:0.82rem;">
+                      <div>${escapeHtml(j.commit_message)}</div>
+                      ${j.last_error ? `<div style="color:#FCA5A5;margin-top:4px;">${escapeHtml(j.last_error)}</div>` : ''}
+                      ${j.resulting_commit_url ? `<a href="${escapeHtml(j.resulting_commit_url)}" target="_blank" rel="noopener" class="mono">View Commit ${(j.resulting_commit_sha || '').slice(0, 7)} &#8599;</a>` : ''}
+                    </td>
+                    <td>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        ${['Draft', 'Scheduled', 'Paused'].includes(j.status) ? `<button class="btn btn-ghost btn-sm act-edit" data-id="${escapeHtml(j.id)}">Edit</button>` : ''}
+                        ${j.status === 'Scheduled' ? `<button class="btn btn-secondary btn-sm act-pause" data-id="${escapeHtml(j.id)}">Pause</button>` : ''}
+                        ${j.status === 'Paused' ? `<button class="btn btn-primary btn-sm act-resume" data-id="${escapeHtml(j.id)}">Resume</button>` : ''}
+                        ${j.status === 'Failed' ? `<button class="btn btn-primary btn-sm act-retry" data-id="${escapeHtml(j.id)}">Retry Now</button>` : ''}
+                        ${['Draft', 'Scheduled', 'Paused', 'Failed'].includes(j.status) ? `<button class="btn btn-danger btn-sm act-cancel" data-id="${escapeHtml(j.id)}">Cancel</button>` : ''}
+                        <a href="${getApiBaseUrl()}/api/jobs/${encodeURIComponent(j.id)}/logs" target="_blank" class="btn btn-ghost btn-sm">Log</a>
+                      </div>
+                    </td>
+                  </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+
+        box.querySelectorAll('.act-pause').forEach((b) => b.addEventListener('click', () => runAction(b.dataset.id, 'pause')));
+        box.querySelectorAll('.act-resume').forEach((b) => b.addEventListener('click', () => runAction(b.dataset.id, 'resume')));
+        box.querySelectorAll('.act-cancel').forEach((b) => b.addEventListener('click', () => runAction(b.dataset.id, 'cancel')));
+        box.querySelectorAll('.act-retry').forEach((b) =>
+          b.addEventListener('click', () => runAction(b.dataset.id, 'retry', { run_now: true, refresh_branch_sha: true }))
+        );
+        box.querySelectorAll('.act-edit').forEach((b) => b.addEventListener('click', () => openEdit(b.dataset.id)));
+      } catch (err) {
+        box.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function runAction(jobId, action, body = {}) {
+      try {
+        await apiRequest(`/api/jobs/${jobId}/${action}`, { method: 'POST', body });
+        showToast(`Job ${action} completed.`, 'success');
+        loadJobs();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function openEdit(jobId) {
+      const job = jobsCache.find((j) => j.id === jobId);
+      if (!job) return;
+      editingJobId = jobId;
+      document.getElementById('edit-job-card').style.display = 'block';
+      document.getElementById('edit-job-id').textContent = jobId;
+      document.getElementById('edit-msg').value = job.commit_message;
+      populateTimezoneSelect(document.getElementById('edit-tz'), job.timezone || 'Asia/Kolkata');
+
+      const d = new Date(job.scheduled_at_utc);
+      const pad = (n) => String(n).padStart(2, '0');
+      document.getElementById('edit-date').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      document.getElementById('edit-time').value = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    document.getElementById('cancel-edit-btn').addEventListener('click', () => {
+      document.getElementById('edit-job-card').style.display = 'none';
+      editingJobId = null;
+    });
+
+    document.getElementById('save-edit-btn').addEventListener('click', async () => {
+      if (!editingJobId) return;
+      const tz = document.getElementById('edit-tz').value;
+      const utcIso = zonedDateTimeToUtcIso(document.getElementById('edit-date').value, document.getElementById('edit-time').value, tz);
+      try {
+        await apiRequest(`/api/jobs/${editingJobId}`, {
+          method: 'PATCH',
+          body: {
+            scheduled_at_utc: utcIso,
+            timezone: tz,
+            commit_message: document.getElementById('edit-msg').value.trim(),
+          },
+        });
+        showToast('Scheduled job updated.', 'success');
+        document.getElementById('edit-job-card').style.display = 'none';
+        loadJobs();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  </script>
+</body>
+</html>
