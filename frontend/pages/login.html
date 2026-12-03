@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — CommitCraft</title>
+  <meta name="description" content="Sign in to your CommitCraft dashboard with email and password or GitHub OAuth." />
+  <link rel="canonical" href="https://commitcraft.in/pages/login.html" />
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="container section" style="max-width:460px;">
+    <div class="card">
+      <h1 style="margin-top:0;font-size:1.65rem;">Welcome back</h1>
+      <p style="color:var(--text-muted);margin-bottom:22px;">Sign in to manage scheduled commits and repositories.</p>
+
+      <div id="login-error" class="alert alert-danger" style="display:none;margin-bottom:16px;"></div>
+
+      <button id="github-login-btn" class="btn btn-secondary" style="width:100%;margin-bottom:18px;" type="button">
+        Continue with GitHub
+      </button>
+
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;color:var(--text-subtle);font-size:0.8rem;">
+        <div style="flex:1;height:1px;background:var(--border);"></div>
+        <span>OR EMAIL &amp; PASSWORD</span>
+        <div style="flex:1;height:1px;background:var(--border);"></div>
+      </div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label class="form-label" for="email">Email Address</label>
+          <input class="input" id="email" name="email" type="email" required autocomplete="email" placeholder="dev@example.com" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="password">Password</label>
+          <input class="input" id="password" name="password" type="password" required autocomplete="current-password" />
+        </div>
+        <button class="btn btn-primary" type="submit" id="login-submit" style="width:100%;">Sign In</button>
+      </form>
+
+      <p style="text-align:center;color:var(--text-muted);font-size:0.88rem;margin:18px 0 0;">
+        New to CommitCraft? <a href="/pages/register.html">Create an account</a>
+      </p>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script type="module">
+    import { renderPublicShell } from '/assets/js/layout.js';
+    import { apiRequest } from '/assets/js/api.js';
+
+    renderPublicShell('/pages/login.html');
+
+    const params = new URLSearchParams(window.location.search);
+    const redirect = params.get('redirect') || '/app/dashboard.html';
+    const errParam = params.get('error');
+    const errBox = document.getElementById('login-error');
+
+    if (errParam) {
+      errBox.textContent = errParam;
+      errBox.style.display = 'block';
+    }
+
+    document.getElementById('github-login-btn').addEventListener('click', async () => {
+      errBox.style.display = 'none';
+      try {
+        const res = await apiRequest(`/api/auth/github/start?mode=login&redirect=${encodeURIComponent(redirect)}`);
+        window.location.href = res.authorizeUrl;
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.style.display = 'block';
+      }
+    });
+
+    const form = document.getElementById('login-form');
+    const submitBtn = document.getElementById('login-submit');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errBox.style.display = 'none';
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Signing in...';
+      try {
+        await apiRequest('/api/auth/login', {
+          method: 'POST',
+          body: { email: form.email.value.trim(), password: form.password.value },
+        });
+        window.location.href = redirect.startsWith('/') ? redirect : '/app/dashboard.html';
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.style.display = 'block';
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Sign In';
+      }
+    });
+  </script>
+</body>
+</html>
