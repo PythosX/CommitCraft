@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — CommitCraft</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <div id="admin-guard" style="display:none;"></div>
+        <div id="admin-body" style="display:none;">
+          <section class="grid grid-4" id="admin-overview" style="margin-bottom:24px;"></section>
+
+          <section class="card" style="margin-bottom:24px;">
+            <h2 style="margin-top:0;">Generate Feature Access Codes</h2>
+            <form id="gen-code-form" class="grid grid-4">
+              <div class="form-group">
+                <label class="form-label" for="ac-feature">Feature</label>
+                <select class="select" id="ac-feature"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="ac-count">Quantity (1-50)</label>
+                <input class="input" id="ac-count" type="number" min="1" max="50" value="1" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="ac-expiry">Expires At (Optional)</label>
+                <input class="input" id="ac-expiry" type="date" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="ac-note">Admin Note</label>
+                <input class="input" id="ac-note" type="text" placeholder="Batch / recipient note" />
+              </div>
+              <div style="grid-column:1 / -1;">
+                <button class="btn btn-primary" type="submit">Generate Random Codes</button>
+              </div>
+            </form>
+            <div id="generated-codes-box" style="display:none;margin-top:16px;" class="alert alert-success"></div>
+          </section>
+
+          <section class="card" style="margin-bottom:24px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+              <h2 style="margin:0;">Access Code Inventory &amp; Redemptions</h2>
+              <select class="select" id="codes-filter" style="width:auto;">
+                <option value="all">All</option>
+                <option value="unused">Unused</option>
+                <option value="redeemed">Redeemed</option>
+                <option value="revoked">Revoked</option>
+              </select>
+            </div>
+            <div id="codes-table"></div>
+          </section>
+
+          <div class="grid grid-2" style="margin-bottom:24px;">
+            <section class="card">
+              <h2 style="margin-top:0;">Users &amp; Feature Grants</h2>
+              <div id="admin-users-table"></div>
+            </section>
+            <section class="card">
+              <h2 style="margin-top:0;">Contact Messages</h2>
+              <div id="admin-messages-table"></div>
+            </section>
+          </div>
+
+          <section class="card" style="margin-bottom:24px;">
+            <h2 style="margin-top:0;">Platform Job Monitor</h2>
+            <div id="admin-jobs-table"></div>
+          </section>
+
+          <section class="card">
+            <h2 style="margin-top:0;">System Configuration</h2>
+            <form id="admin-config-form"></form>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initAppShell } from '/assets/js/layout.js';
+    import { apiRequest } from '/assets/js/api.js';
+    import { escapeHtml, formatBytes, showToast, statusBadge } from '/assets/js/ui.js';
+
+    const session = await initAppShell('admin', 'Admin Dashboard');
+    if (session) {
+      if (session.user.role !== 'admin') {
+        const g = document.getElementById('admin-guard');
+        g.className = 'alert alert-danger';
+        g.style.display = 'block';
+        g.textContent = 'Access denied: Administrator role required.';
+      } else {
+        document.getElementById('admin-body').style.display = 'block';
+        loadAdminAll();
+      }
+    }
+
+    async function loadAdminAll() {
+      await Promise.all([loadOverview(), loadFeatures(), loadCodes(), loadUsers(), loadMessages(), loadJobs(), loadConfig()]);
+    }
+
+    async function loadOverview() {
+      const res = await apiRequest('/api/admin/overview');
+      const o = res.overview;
+      document.getElementById('admin-overview').innerHTML = `
+        <div class="card"><div style="color:var(--text-muted);font-size:0.82rem;">Total Users</div><div style="font-size:1.7rem;font-weight:700;">${o.users.total}</div></div>
+        <div class="card"><div style="color:var(--text-muted);font-size:0.82rem;">Jobs (Pub / Sched / Fail)</div><div style="font-size:1.3rem;font-weight:700;">${o.jobs.published} / ${o.jobs.scheduled} / ${o.jobs.failed}</div></div>
+        <div class="card"><div style="color:var(--text-muted);font-size:0.82rem;">Active R2 Storage</div><div style="font-size:1.7rem;font-weight:700;">${formatBytes(o.storage.totalBytes)}</div></div>
+        <div class="card"><div style="color:var(--text-muted);font-size:0.82rem;">Unused / Redeemed Codes</div><div style="font-size:1.7rem;font-weight:700;">${o.accessCodes.unused} / ${o.accessCodes.redeemed}</div></div>
+      `;
+    }
+
+    async function loadFeatures() {
+      const res = await apiRequest('/api/admin/features');
+      const sel = document.getElementById('ac-feature');
+      sel.innerHTML = res.features
+        .filter((f) => !f.is_free)
+        .map((f) => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name)}</option>`)
+        .join('');
+    }
+
+    document.getElementById('gen-code-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const expDate = document.getElementById('ac-expiry').value;
+        const res = await apiRequest('/api/admin/access-codes', {
+          method: 'POST',
+          body: {
+            feature_id: document.getElementById('ac-feature').value,
+            count: Number(document.getElementById('ac-count').value || 1),
+            expires_at: expDate ? new Date(`${expDate}T23:59:59Z`).toISOString() : null,
+            note: document.getElementById('ac-note').value.trim(),
+          },
+        });
+        const box = document.getElementById('generated-codes-box');
+        box.style.display = 'block';
+        box.innerHTML = `<strong>Copy these codes now (shown once):</strong><br><pre class="mono" style="margin:8px 0 0;">${res.generated
+          .map((g) => `${g.code}  (${g.feature})`)
+          .join('\n')}</pre>`;
+        loadCodes();
+        loadOverview();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    document.getElementById('codes-filter').addEventListener('change', loadCodes);
+
+    async function loadCodes() {
+      const st = document.getElementById('codes-filter').value;
+      const res = await apiRequest(`/api/admin/access-codes?status=${encodeURIComponent(st)}`);
+      document.getElementById('codes-table').innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Prefix</th><th>Feature</th><th>Status</th><th>Redeemed By</th><th>Action</th></tr></thead>
+            <tbody>
+              ${res.codes
+                .map(
+                  (c) => `
+                <tr>
+                  <td class="mono">${escapeHtml(c.code_prefix)}...</td>
+                  <td>${escapeHtml(c.feature_name)}</td>
+                  <td><span class="badge">${escapeHtml(c.status)}</span></td>
+                  <td>${c.redeemed_by_username ? escapeHtml(c.redeemed_by_username) : '—'}</td>
+                  <td>${c.status === 'unused' ? `<button class="btn btn-danger btn-sm revoke-code-btn" data-id="${escapeHtml(c.id)}">Revoke</button>` : '—'}</td>
+                </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      document.querySelectorAll('.revoke-code-btn').forEach((b) =>
+        b.addEventListener('click', async () => {
+          await apiRequest(`/api/admin/access-codes/${b.dataset.id}/revoke`, { method: 'POST' });
+          showToast('Code revoked.', 'success');
+          loadCodes();
+        })
+      );
+    }
+
+    async function loadUsers() {
+      const res = await apiRequest('/api/admin/users');
+      document.getElementById('admin-users-table').innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Toggle</th></tr></thead>
+            <tbody>
+              ${res.users
+                .map(
+                  (u) => `
+                <tr>
+                  <td><strong>${escapeHtml(u.username)}</strong><div style="font-size:0.76rem;color:var(--text-muted);">${escapeHtml(u.email || u.github_username || '')}</div></td>
+                  <td><span class="badge">${escapeHtml(u.role)}</span></td>
+                  <td>${u.is_active ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-danger">Disabled</span>'}</td>
+                  <td><button class="btn btn-secondary btn-sm toggle-user-btn" data-id="${escapeHtml(u.id)}" data-active="${u.is_active ? '1' : '0'}">${u.is_active ? 'Disable' : 'Enable'}</button></td>
+                </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      document.querySelectorAll('.toggle-user-btn').forEach((b) =>
+        b.addEventListener('click', async () => {
+          try {
+            await apiRequest(`/api/admin/users/${b.dataset.id}`, {
+              method: 'PATCH',
+              body: { is_active: b.dataset.active !== '1' },
+            });
+            loadUsers();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        })
+      );
+    }
+
+    async function loadMessages() {
+      const res = await apiRequest('/api/admin/contact-messages');
+      document.getElementById('admin-messages-table').innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>From</th><th>Subject</th><th>Status</th></tr></thead>
+            <tbody>
+              ${res.messages
+                .map(
+                  (m) => `
+                <tr>
+                  <td>${escapeHtml(m.name)}<div style="font-size:0.76rem;color:var(--text-muted);">${escapeHtml(m.email)}</div></td>
+                  <td><strong>${escapeHtml(m.subject)}</strong><div style="font-size:0.76rem;color:var(--text-muted);">${escapeHtml(m.category)}</div></td>
+                  <td>
+                    <select class="select msg-status-sel" data-id="${escapeHtml(m.id)}" style="width:auto;">
+                      <option value="new" ${m.status === 'new' ? 'selected' : ''}>new</option>
+                      <option value="in_progress" ${m.status === 'in_progress' ? 'selected' : ''}>in_progress</option>
+                      <option value="resolved" ${m.status === 'resolved' ? 'selected' : ''}>resolved</option>
+                    </select>
+                  </td>
+                </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      document.querySelectorAll('.msg-status-sel').forEach((sel) =>
+        sel.addEventListener('change', async () => {
+          await apiRequest(`/api/admin/contact-messages/${sel.dataset.id}`, {
+            method: 'PATCH',
+            body: { status: sel.value },
+          });
+          showToast('Ticket status updated.', 'success');
+        })
+      );
+    }
+
+    async function loadJobs() {
+      const res = await apiRequest('/api/admin/jobs');
+      document.getElementById('admin-jobs-table').innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>User</th><th>Repository</th><th>Target</th><th>Status</th><th>Error / SHA</th></tr></thead>
+            <tbody>
+              ${res.jobs
+                .slice(0, 25)
+                .map(
+                  (j) => `
+                <tr>
+                  <td>${escapeHtml(j.username)}</td>
+                  <td class="mono">${escapeHtml(j.repository_name)}</td>
+                  <td class="mono">${escapeHtml(j.target_path || j.job_type)}</td>
+                  <td>${statusBadge(j.status)}</td>
+                  <td style="font-size:0.78rem;">${escapeHtml(j.last_error || j.resulting_commit_sha || '—')}</td>
+                </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    async function loadConfig() {
+      const res = await apiRequest('/api/admin/config');
+      const form = document.getElementById('admin-config-form');
+      form.innerHTML =
+        `<div class="grid grid-2">` +
+        res.config
+          .map(
+            (c) => `
+          <div class="form-group">
+            <label class="form-label mono">${escapeHtml(c.key)}</label>
+            <input class="input cfg-input" data-key="${escapeHtml(c.key)}" value="${escapeHtml(c.value)}" />
+          </div>`
+          )
+          .join('') +
+        `</div><button class="btn btn-primary" type="submit">Save System Configuration</button>`;
+
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const entries = {};
+        form.querySelectorAll('.cfg-input').forEach((inp) => {
+          entries[inp.dataset.key] = inp.value.trim();
+        });
+        await apiRequest('/api/admin/config', { method: 'PUT', body: { entries } });
+        showToast('System configuration saved.', 'success');
+      };
+    }
+  </script>
+</body>
+</html>
