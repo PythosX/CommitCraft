@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contact Us — CommitCraft</title>
+  <meta name="description" content="Contact CommitCraft support for technical questions, GitHub connection help, scheduling inquiries, or access code assistance." />
+  <link rel="canonical" href="https://commitcraft.in/pages/contact.html" />
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="container section" style="max-width:760px;">
+    <div class="section-header">
+      <span class="badge badge-accent">Support</span>
+      <h1>Contact CommitCraft</h1>
+      <p>Have a technical issue, GitHub permission question, or access code inquiry? Send a message directly to our team.</p>
+    </div>
+
+    <div class="card">
+      <div id="contact-feedback" style="display:none;margin-bottom:16px;"></div>
+      <form id="contact-form">
+        <!-- Honeypot anti-spam field -->
+        <div style="position:absolute;left:-9999px;" aria-hidden="true">
+          <label for="website">Website</label>
+          <input type="text" id="website" name="website" tabindex="-1" autocomplete="off" />
+        </div>
+
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label class="form-label" for="name">Full Name</label>
+            <input class="input" id="name" name="name" type="text" required minlength="2" maxlength="100" placeholder="Jane Doe" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="email">Email Address</label>
+            <input class="input" id="email" name="email" type="email" required placeholder="you@example.com" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="category">Category</label>
+          <select class="select" id="category" name="category" required>
+            <option value="General enquiry">General enquiry</option>
+            <option value="Technical support">Technical support</option>
+            <option value="GitHub connection issue">GitHub connection issue</option>
+            <option value="Scheduling problem">Scheduling problem</option>
+            <option value="Access code issue">Access code issue</option>
+            <option value="Feature suggestion">Feature suggestion</option>
+            <option value="Bug report">Bug report</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="subject">Subject</label>
+          <input class="input" id="subject" name="subject" type="text" required minlength="3" maxlength="160" placeholder="Brief summary of your request" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="message">Message</label>
+          <textarea class="textarea" id="message" name="message" required minlength="10" maxlength="4000" placeholder="Include relevant repository names, job IDs, or error messages (never share passwords or secrets)."></textarea>
+        </div>
+
+        <button class="btn btn-primary" type="submit" id="contact-submit">Send Message</button>
+      </form>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script type="module">
+    import { renderPublicShell } from '/assets/js/layout.js';
+    import { apiRequest } from '/assets/js/api.js';
+    import { escapeHtml } from '/assets/js/ui.js';
+
+    renderPublicShell('/pages/contact.html');
+
+    const form = document.getElementById('contact-form');
+    const feedback = document.getElementById('contact-feedback');
+    const btn = document.getElementById('contact-submit');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      feedback.style.display = 'none';
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+
+      const payload = {
+        name: form.name.value.trim(),
+        email: form.email.value.trim(),
+        category: form.category.value,
+        subject: form.subject.value.trim(),
+        message: form.message.value.trim(),
+        website: form.website.value,
+      };
+
+      try {
+        const res = await apiRequest('/api/contact', { method: 'POST', body: payload });
+        feedback.className = 'alert alert-success';
+        feedback.innerHTML = `${escapeHtml(res.message)} Ticket reference: <strong class="mono">${escapeHtml(res.ticketId || '')}</strong>`;
+        feedback.style.display = 'block';
+        form.reset();
+      } catch (err) {
+        feedback.className = 'alert alert-danger';
+        feedback.textContent = err.message || 'Unable to send your message.';
+        feedback.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Send Message';
+      }
+    });
+  </script>
+</body>
+</html>
