@@ -1,0 +1,39 @@
+{
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }
+      ]
+    }
+  ],
+  "rewrites": [
+    { "source": "/features", "destination": "/pages/features.html" },
+    { "source": "/how-it-works", "destination": "/pages/how-it-works.html" },
+    { "source": "/pricing", "destination": "/pages/pricing.html" },
+    { "source": "/docs", "destination": "/pages/docs.html" },
+    { "source": "/faq", "destination": "/pages/faq.html" },
+    { "source": "/contact", "destination": "/pages/contact.html" },
+    { "source": "/privacy", "destination": "/pages/privacy.html" },
+    { "source": "/terms", "destination": "/pages/terms.html" },
+    { "source": "/login", "destination": "/pages/login.html" },
+    { "source": "/register", "destination": "/pages/register.html" },
+    { "source": "/dashboard", "destination": "/app/dashboard.html" },
+    { "source": "/upload", "destination": "/app/upload.html" },
+    { "source": "/scheduler", "destination": "/app/scheduler.html" },
+    { "source": "/timeline", "destination": "/app/timeline.html" },
+    { "source": "/repositories", "destination": "/app/repositories.html" },
+    { "source": "/commits", "destination": "/app/commits.html" },
+    { "source": "/jobs", "destination": "/app/jobs.html" },
+    { "source": "/history", "destination": "/app/history.html" },
+    { "source": "/unlock", "destination": "/app/unlock.html" },
+    { "source": "/settings", "destination": "/app/settings.html" },
+    { "source": "/support", "destination": "/app/support.html" },
+    { "source": "/admin", "destination": "/app/admin.html" }
+  ]
+}
