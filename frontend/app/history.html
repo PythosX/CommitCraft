@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Publishing History — CommitCraft</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+            <h2 style="margin:0;">Publishing History &amp; Commit Audit</h2>
+            <button class="btn btn-secondary btn-sm" id="refresh-hist-btn">Refresh</button>
+          </div>
+          <div id="history-list"><div class="skeleton" style="height:140px;"></div></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initAppShell } from '/assets/js/layout.js';
+    import { apiRequest } from '/assets/js/api.js';
+    import { getApiBaseUrl } from '/assets/js/config.js';
+    import { escapeHtml, statusBadge } from '/assets/js/ui.js';
+    import { formatInTimezone } from '/assets/js/timezone.js';
+
+    const session = await initAppShell('history', 'Publishing History');
+    if (session) loadHistory();
+    document.getElementById('refresh-hist-btn').addEventListener('click', loadHistory);
+
+    async function loadHistory() {
+      const box = document.getElementById('history-list');
+      const res = await apiRequest('/api/jobs?status=all');
+      const items = res.jobs.filter((j) => ['Published', 'Failed', 'Cancelled'].includes(j.status));
+      if (!items.length) {
+        box.innerHTML = '<div class="alert">No completed or failed publishing runs yet.</div>';
+        return;
+      }
+      box.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Status</th><th>Target</th><th>Repository</th><th>Commit Message</th><th>Commit SHA</th><th>Updated</th><th>Logs</th></tr></thead>
+            <tbody>
+              ${items
+                .map(
+                  (j) => `
+                <tr>
+                  <td>${statusBadge(j.status)}</td>
+                  <td class="mono" style="font-size:0.82rem;">${escapeHtml(j.target_path || j.job_type)}</td>
+                  <td class="mono" style="font-size:0.82rem;">${escapeHtml(j.repository_name)} (${escapeHtml(j.branch_name)})</td>
+                  <td>${escapeHtml(j.commit_message)}${j.last_error ? `<div style="color:#FCA5A5;font-size:0.78rem;">${escapeHtml(j.last_error)}</div>` : ''}</td>
+                  <td class="mono">${j.resulting_commit_url ? `<a href="${escapeHtml(j.resulting_commit_url)}" target="_blank" rel="noopener">${escapeHtml((j.resulting_commit_sha || '').slice(0, 7))} &#8599;</a>` : '—'}</td>
+                  <td style="font-size:0.82rem;">${formatInTimezone(j.updated_at, j.timezone || 'Asia/Kolkata')}</td>
+                  <td><a href="${getApiBaseUrl()}/api/jobs/${encodeURIComponent(j.id)}/logs" target="_blank" class="btn btn-ghost btn-sm">Download</a></td>
+                </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+  </script>
+</body>
+</html>
