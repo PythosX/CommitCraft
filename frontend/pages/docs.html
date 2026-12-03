@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Documentation — CommitCraft</title>
+  <meta name="description" content="Technical documentation for CommitCraft Smart File Scheduler, Smart Timeline, Git Database API publishing, and branch conflict recovery." />
+  <link rel="canonical" href="https://commitcraft.in/pages/docs.html" />
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="container section">
+    <div class="section-header">
+      <span class="badge badge-accent">Technical Guides</span>
+      <h1>CommitCraft Documentation</h1>
+      <p>Learn how scheduling, diffing, conflict protection, and file retention work under the hood.</p>
+    </div>
+
+    <div class="grid grid-2">
+      <article class="card">
+        <h3>1. Smart File Scheduler Guide</h3>
+        <p style="color:var(--text-muted);">Upload any folder or <span class="mono">.zip</span> archive in the Upload Center. CommitCraft preserves nested relative paths (e.g. <span class="mono">src/utils/date.js</span>) and rejects unsafe traversal segments (<span class="mono">..</span>) or <span class="mono">.git</span> directories.</p>
+        <p style="color:var(--text-muted);margin-bottom:0;">In Smart File Scheduler, each file receives an independent job ID, UTC schedule timestamp computed from your selected timezone (default <span class="mono">Asia/Kolkata</span>), and custom commit message.</p>
+      </article>
+
+      <article class="card">
+        <h3>2. Smart Timeline &amp; Integrity Rules</h3>
+        <p style="color:var(--text-muted);">Smart Timeline compares consecutive code uploads using a line-by-line LCS diff algorithm. Adjacent versions with zero actual differences are rejected automatically.</p>
+        <p style="color:var(--text-muted);margin-bottom:0;">Commits are always created with their real publication timestamp via the GitHub Git Database API—never backdated.</p>
+      </article>
+
+      <article class="card">
+        <h3>3. Branch Conflict Detection</h3>
+        <p style="color:var(--text-muted);">When scheduling a job, CommitCraft can record the expected branch head SHA and always updates branch references with <span class="mono">force: false</span>. If another commit lands on GitHub first, the job pauses as <span class="badge badge-danger">Failed</span> with a conflict alert instead of overwriting newer work.</p>
+      </article>
+
+      <article class="card">
+        <h3>4. Retention &amp; Storage Limits</h3>
+        <p style="color:var(--text-muted);">Default limits are 5 MB per file, 25 MB per upload project, 200 files per project, and 4 concurrent publishing operations per user. Published temporary objects are cleaned from R2 after 72 hours; expired unscheduled drafts are cleaned after 7 days.</p>
+      </article>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script type="module">
+    import { renderPublicShell } from '/assets/js/layout.js';
+    renderPublicShell('/pages/docs.html');
+  </script>
+</body>
+</html>
