@@ -2,6 +2,8 @@
 
 **Tagline:** Your code. Your commits. Your schedule.
 
+Vercel link: 
+
 CommitCraft is a GitHub publishing and commit automation SaaS platform built with:
 - **Frontend:** HTML5, CSS3, Modular Vanilla JavaScript (hosted on **Vercel**)
 - **Backend:** Cloudflare Workers REST API & Cron Triggers
@@ -21,3 +23,5 @@ CommitCraft is a GitHub publishing and commit automation SaaS platform built wit
 - `backend/` — Cloudflare Worker API, D1 migrations, Cron scheduler, and test suite
 - `docs/` — Setup, deployment, API reference, and security architecture
 - `PROJECT_STATUS.md` — Tracked implementation status and resume guide
+
+## PythosX
