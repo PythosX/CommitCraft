@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CommitCraft — Your Code. Your Commits. Your Schedule.</title>
+  <meta name="description" content="Take control of your GitHub workflow. Upload complete projects, schedule individual files, and organize genuine code versions into meaningful commits." />
+  <link rel="canonical" href="https://commitcraft.in/" />
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <meta property="og:title" content="CommitCraft — GitHub Publishing & Commit Automation Platform" />
+  <meta property="og:description" content="Upload complete project folders, schedule individual files independently, and organize genuine code versions into sequential commits." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://commitcraft.in/" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "CommitCraft",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Web",
+    "url": "https://commitcraft.in",
+    "description": "GitHub Publishing & Commit Automation Platform for independent file scheduling and genuine version timelines."
+  }
+  </script>
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main>
+    <section class="hero container">
+      <span class="badge badge-accent">GitHub Publishing &amp; Commit Automation Platform</span>
+      <h1><span class="gradient-text">Your Code. Your Commits. Your Schedule.</span></h1>
+      <p class="lead">
+        Take control of your GitHub workflow. Upload complete projects, schedule individual files and organize genuine code versions into meaningful commits.
+      </p>
+      <div class="hero-actions">
+        <a href="/pages/register.html" class="btn btn-primary btn-lg">Start Building</a>
+        <a href="/pages/features.html" class="btn btn-secondary btn-lg">Explore Features</a>
+      </div>
+
+      <!-- Interactive Product Preview -->
+      <div class="glass-panel" style="margin-top:52px;padding:22px;text-align:left;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--border);padding-bottom:14px;margin-bottom:18px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm preview-tab active" data-tab="scheduler">Smart File Scheduler</button>
+            <button class="btn btn-ghost btn-sm preview-tab" data-tab="timeline">Smart Timeline</button>
+            <button class="btn btn-ghost btn-sm preview-tab" data-tab="commits">Commit Manager</button>
+          </div>
+          <span class="badge badge-violet">Timezone: Asia/Kolkata</span>
+        </div>
+
+        <div id="preview-scheduler" class="preview-pane">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>File Path</th><th>Size</th><th>Target Branch</th><th>Scheduled Publish (IST)</th><th>Commit Message</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="mono">index.html</td><td>4.2 KB</td><td><span class="badge">main</span></td><td>Dec 03, 10:00 AM</td><td>Add landing page structure</td></tr>
+                <tr><td class="mono">styles/theme.css</td><td>8.6 KB</td><td><span class="badge">main</span></td><td>Dec 03, 11:00 AM</td><td>Add responsive dark theme tokens</td></tr>
+                <tr><td class="mono">src/app.js</td><td>12.1 KB</td><td><span class="badge">main</span></td><td>Dec 03, 02:00 PM</td><td>Implement client API router</td></tr>
+                <tr><td class="mono">src/dashboard.js</td><td>9.4 KB</td><td><span class="badge">main</span></td><td>Dec 04, 09:00 AM</td><td>Add dashboard job telemetry</td></tr>
+                <tr><td class="mono">README.md</td><td>3.1 KB</td><td><span class="badge">main</span></td><td>Dec 04, 12:00 PM</td><td>Document setup and deployment</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="preview-timeline" class="preview-pane" style="display:none;">
+          <div class="alert alert-info" style="margin-bottom:14px;">
+            <strong>Genuine Version Guarantee:</strong> Every Smart Timeline checkpoint publishes real user-supplied code differences at its actual publication timestamp. CommitCraft never backdates commits or generates synthetic changes.
+          </div>
+          <div class="diff-viewer">
+            <div class="diff-row equal"><div class="diff-ln">1</div><div class="diff-ln">1</div><div class="diff-sign"> </div><div class="diff-code">export function scheduleJob(file, publishAt) {</div></div>
+            <div class="diff-row remove"><div class="diff-ln">2</div><div class="diff-ln"></div><div class="diff-sign">-</div><div class="diff-code">  return { file, publishAt, status: 'draft' };</div></div>
+            <div class="diff-row add"><div class="diff-ln"></div><div class="diff-ln">2</div><div class="diff-sign">+</div><div class="diff-code">  if (!publishAt) throw new Error('Publish timestamp required');</div></div>
+            <div class="diff-row add"><div class="diff-ln"></div><div class="diff-ln">3</div><div class="diff-sign">+</div><div class="diff-code">  return { file, publishAt, status: 'Scheduled', timezone: 'Asia/Kolkata' };</div></div>
+            <div class="diff-row equal"><div class="diff-ln">3</div><div class="diff-ln">4</div><div class="diff-sign"> </div><div class="diff-code">}</div></div>
+          </div>
+        </div>
+
+        <div id="preview-commits" class="preview-pane" style="display:none;">
+          <div class="grid grid-3">
+            <div class="card"><h4 style="margin-top:0;">Single Commit</h4><p style="color:var(--text-muted);font-size:0.88rem;margin-bottom:0;">Group all selected files into one atomic Git Database tree commit.</p></div>
+            <div class="card"><h4 style="margin-top:0;">Folder-Wise Commits</h4><p style="color:var(--text-muted);font-size:0.88rem;margin-bottom:0;">Automatically split commits by directory (<span class="mono">src/</span>, <span class="mono">docs/</span>, <span class="mono">tests/</span>).</p></div>
+            <div class="card"><h4 style="margin-top:0;">Custom Bundles</h4><p style="color:var(--text-muted);font-size:0.88rem;margin-bottom:0;">Hand-pick exactly which files belong in each commit with tailored messages.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Six Core Feature Sections -->
+    <section class="section container">
+      <div class="section-header">
+        <span class="badge badge-violet">Core Capabilities</span>
+        <h2>Built for Real Developer Publishing Workflows</h2>
+        <p>Every workflow operates through real GitHub APIs, Cloudflare D1 transactions, and R2 object storage—even after you close your browser.</p>
+      </div>
+      <div class="grid grid-3">
+        <article class="card card-interactive">
+          <span class="badge badge-accent">Feature A</span>
+          <h3 style="margin:12px 0 8px;">Smart File Scheduler</h3>
+          <p style="color:var(--text-muted);margin:0;">Upload complete folders or ZIP archives, preserve nested paths, and assign an independent date, time, timezone, and commit message to every file.</p>
+        </article>
+        <article class="card card-interactive">
+          <span class="badge badge-violet">Feature B</span>
+          <h3 style="margin:12px 0 8px;">Smart Timeline</h3>
+          <p style="color:var(--text-muted);margin:0;">Upload genuine code iterations (v1, v2, v3, final), inspect line-by-line added/removed diffs, and schedule each version in strict order.</p>
+        </article>
+        <article class="card card-interactive">
+          <span class="badge">Organize</span>
+          <h3 style="margin:12px 0 8px;">Commit Manager</h3>
+          <p style="color:var(--text-muted);margin:0;">Choose single, file-wise, folder-wise, or custom commit groups with factual commit message suggestions and full pre-publish previews.</p>
+        </article>
+        <article class="card card-interactive">
+          <span class="badge badge-success">Least Privilege</span>
+          <h3 style="margin:12px 0 8px;">GitHub Integration</h3>
+          <p style="color:var(--text-muted);margin:0;">Secure OAuth connection with AES-256-GCM encrypted credentials, repository selection, branch verification, and conflict detection.</p>
+        </article>
+        <article class="card card-interactive">
+          <span class="badge">Auditability</span>
+          <h3 style="margin:12px 0 8px;">Publishing History</h3>
+          <p style="color:var(--text-muted);margin:0;">Inspect every commit SHA, GitHub commit link, execution log, retry attempt, and downloadable job log from one dashboard.</p>
+        </article>
+        <article class="card card-interactive">
+          <span class="badge badge-accent">No Subscriptions</span>
+          <h3 style="margin:12px 0 8px;">Secure Feature Unlocks</h3>
+          <p style="color:var(--text-muted);margin:0;">Core publishing is free. Unlock advanced capacity with one-time 20-character access codes—no recurring monthly billing.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- How It Works -->
+    <section class="section" style="background:var(--bg-secondary);border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
+      <div class="container">
+        <div class="section-header">
+          <span class="badge">Workflow</span>
+          <h2>From Project Folder to Scheduled GitHub Commits</h2>
+        </div>
+        <div class="grid grid-4">
+          <div class="card"><div class="badge badge-accent">Step 1</div><h4>Connect GitHub</h4><p style="color:var(--text-muted);font-size:0.9rem;">Sign in and grant access only to the repositories you select.</p></div>
+          <div class="card"><div class="badge badge-accent">Step 2</div><h4>Upload Project or Versions</h4><p style="color:var(--text-muted);font-size:0.9rem;">Drop folders, individual files, ZIP archives, or sequential file versions.</p></div>
+          <div class="card"><div class="badge badge-accent">Step 3</div><h4>Assign Schedules &amp; Diffs</h4><p style="color:var(--text-muted);font-size:0.9rem;">Set per-file publish times in Asia/Kolkata or your local timezone.</p></div>
+          <div class="card"><div class="badge badge-accent">Step 4</div><h4>Automated Execution</h4><p style="color:var(--text-muted);font-size:0.9rem;">Cloudflare Cron Triggers commit each due job reliably—browser closed or open.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Feature Comparison -->
+    <section class="section container">
+      <div class="section-header">
+        <span class="badge badge-violet">Access Model</span>
+        <h2>Free Core vs. One-Time Unlock Codes</h2>
+        <p>Start immediately with free features. Unlock higher limits with one-time feature access codes.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Capability</th><th>Free Tier</th><th>Unlocked via Access Code</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>GitHub OAuth &amp; Repository Selection</td><td>Included</td><td>Included</td></tr>
+            <tr><td>Immediate File &amp; Folder Publishing</td><td>Included</td><td>Included</td></tr>
+            <tr><td>Independent File Scheduling</td><td>Up to 10 pending jobs</td><td>Unlimited bulk scheduling</td></tr>
+            <tr><td>Smart Timeline Code Comparison</td><td>2-version comparison</td><td>Multi-version timelines (up to 50)</td></tr>
+            <tr><td>Upload Project Limits</td><td>5 MB/file, 25 MB/project, 200 files</td><td>15 MB/file, 100 MB/project, 500 files</td></tr>
+            <tr><td>Billing Model</td><td>Free</td><td>One-time unlock code (No subscriptions)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section container">
+      <div class="section-header">
+        <h2>Frequently Asked Questions</h2>
+      </div>
+      <div class="grid grid-2">
+        <div class="card">
+          <h4 style="margin-top:0;">Do scheduled jobs still run if I close my browser?</h4>
+          <p style="color:var(--text-muted);margin-bottom:0;">Yes. Pending files are stored in Cloudflare R2 and job schedules live in Cloudflare D1. Cloudflare Cron Triggers execute due jobs automatically in the background.</p>
+        </div>
+        <div class="card">
+          <h4 style="margin-top:0;">Does CommitCraft backdate commits or create fake history?</h4>
+          <p style="color:var(--text-muted);margin-bottom:0;">Never. Every commit uses the real GitHub publication timestamp and real user-provided code changes. Empty or identical commits are rejected automatically.</p>
+        </div>
+        <div class="card">
+          <h4 style="margin-top:0;">What happens if my GitHub branch changes before a job runs?</h4>
+          <p style="color:var(--text-muted);margin-bottom:0;">CommitCraft checks branch tip state and refuses blind overwrites via non-force Git ref updates, surfacing a clear conflict state so you can review and retry safely.</p>
+        </div>
+        <div class="card">
+          <h4 style="margin-top:0;">Are there monthly subscriptions?</h4>
+          <p style="color:var(--text-muted);margin-bottom:0;">No. CommitCraft uses one-time feature unlock access codes that bind permanently to your account once redeemed.</p>
+        </div>
+      </div>
+      <div style="text-align:center;margin-top:36px;">
+        <a href="/pages/contact.html" class="btn btn-secondary">Have a question? Contact Support</a>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script type="module">
+    import { renderPublicShell } from '/assets/js/layout.js';
+    renderPublicShell('/index.html');
+
+    document.querySelectorAll('.preview-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.preview-tab').forEach((b) => {
+          b.classList.remove('active', 'btn-secondary');
+          b.classList.add('btn-ghost');
+        });
+        btn.classList.add('active', 'btn-secondary');
+        btn.classList.remove('btn-ghost');
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.preview-pane').forEach((p) => (p.style.display = 'none'));
+        document.getElementById(`preview-${tab}`).style.display = 'block';
+      });
+    });
+  </script>
+</body>
+</html>
