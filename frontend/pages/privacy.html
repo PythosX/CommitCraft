@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — CommitCraft</title>
+  <meta name="description" content="CommitCraft Privacy Policy covering GitHub OAuth credentials, uploaded file storage in Cloudflare R2, retention limits, and account deletion." />
+  <link rel="canonical" href="https://commitcraft.in/pages/privacy.html" />
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="container section" style="max-width:820px;">
+    <h1>Privacy Policy</h1>
+    <p style="color:var(--text-muted);">Effective Date: December 2026 &middot; Domain: commitcraft.in</p>
+
+    <div class="card" style="display:flex;flex-direction:column;gap:18px;">
+      <section><h3>1. Information We Collect</h3><p style="color:var(--text-muted);">When you register or sign in with GitHub, we collect your account username, email address (when provided), avatar URL, timezone preference, and selected repository metadata required to execute your requested publishing jobs.</p></section>
+      <section><h3>2. Credential Protection</h3><p style="color:var(--text-muted);">GitHub OAuth tokens are encrypted server-side using AES-256-GCM before storage in Cloudflare D1. Credentials are never exposed to client-side JavaScript or third parties.</p></section>
+      <section><h3>3. Uploaded Files &amp; Retention</h3><p style="color:var(--text-muted);">Uploaded files awaiting scheduled publication are stored securely in Cloudflare R2. Published temporary objects are automatically deleted after the configured retention window (default 72 hours), and expired unscheduled uploads are removed after 7 days. CommitCraft never executes uploaded files.</p></section>
+      <section><h3>4. Disconnecting &amp; Account Deletion</h3><p style="color:var(--text-muted);">You may disconnect GitHub (revoking OAuth authorization where supported) or permanently delete your CommitCraft account and all pending stored files at any time from Account Settings.</p></section>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script type="module">
+    import { renderPublicShell } from '/assets/js/layout.js';
+    renderPublicShell('/pages/privacy.html');
+  </script>
+</body>
+</html>
