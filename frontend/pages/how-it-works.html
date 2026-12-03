@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>How It Works — CommitCraft</title>
+  <meta name="description" content="Learn how CommitCraft connects to GitHub, stores pending files in Cloudflare R2, and executes scheduled commits via Cloudflare Cron Triggers." />
+  <link rel="canonical" href="https://commitcraft.in/pages/how-it-works.html" />
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="container section">
+    <div class="section-header">
+      <span class="badge badge-accent">Architecture &amp; Flow</span>
+      <h1>How CommitCraft Publishes Your Code</h1>
+      <p>Transparent automation built on verifiable GitHub Git Database commits.</p>
+    </div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <span class="badge badge-accent">1. Connect GitHub Safely</span>
+        <h3>Minimum-Permission OAuth</h3>
+        <p style="color:var(--text-muted);">Authenticate with GitHub using public repository access by default, or opt into private repositories only when needed. Your token is encrypted with AES-256-GCM before storage and never exposed to frontend JavaScript.</p>
+      </div>
+      <div class="card">
+        <span class="badge badge-accent">2. Upload Folders, ZIPs, or Versions</span>
+        <h3>Validated Object Storage</h3>
+        <p style="color:var(--text-muted);">CommitCraft validates file sizes, paths, and extensions, strips unsafe ZIP paths, computes SHA-256 hashes, and stores pending artifacts in Cloudflare R2.</p>
+      </div>
+      <div class="card">
+        <span class="badge badge-violet">3. Choose Your Publishing Strategy</span>
+        <h3>Immediate, Independent, or Timeline</h3>
+        <p style="color:var(--text-muted);">Publish immediately via Commit Manager, assign per-file timestamps in Smart File Scheduler, or compare real code revisions in Smart Timeline before scheduling sequential commits.</p>
+      </div>
+      <div class="card">
+        <span class="badge badge-success">4. Automated Cron Execution</span>
+        <h3>Atomic Locks &amp; Conflict Detection</h3>
+        <p style="color:var(--text-muted);">Every minute, Cloudflare Cron Triggers acquire a D1 lock on due jobs, verify target branch status, create Git blobs/trees/commits via the GitHub Git Database API, and record the resulting commit SHA and logs.</p>
+      </div>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script type="module">
+    import { renderPublicShell } from '/assets/js/layout.js';
+    renderPublicShell('/pages/how-it-works.html');
+  </script>
+</body>
+</html>
