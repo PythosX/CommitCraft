@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Account — CommitCraft</title>
+  <meta name="description" content="Create your free CommitCraft account to schedule GitHub file commits and organize code version timelines." />
+  <link rel="canonical" href="https://commitcraft.in/pages/register.html" />
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/favicon.svg" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="container section" style="max-width:480px;">
+    <div class="card">
+      <h1 style="margin-top:0;font-size:1.65rem;">Start Building on CommitCraft</h1>
+      <p style="color:var(--text-muted);margin-bottom:22px;">Create your workspace. Connect GitHub in seconds.</p>
+
+      <div id="reg-error" class="alert alert-danger" style="display:none;margin-bottom:16px;"></div>
+
+      <button id="github-reg-btn" class="btn btn-secondary" style="width:100%;margin-bottom:18px;" type="button">
+        Continue with GitHub
+      </button>
+
+      <form id="reg-form">
+        <div class="form-group">
+          <label class="form-label" for="username">Username</label>
+          <input class="input" id="username" name="username" type="text" required minlength="2" maxlength="40" pattern="[a-zA-Z0-9_.-]+" placeholder="karan_dev" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="email">Email Address</label>
+          <input class="input" id="email" name="email" type="email" required placeholder="you@example.com" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="password">Password</label>
+          <input class="input" id="password" name="password" type="password" required minlength="8" placeholder="Minimum 8 characters" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="timezone">Default Timezone</label>
+          <select class="select" id="timezone" name="default_timezone"></select>
+        </div>
+        <button class="btn btn-primary" type="submit" id="reg-submit" style="width:100%;">Create Free Account</button>
+      </form>
+
+      <p style="text-align:center;color:var(--text-muted);font-size:0.88rem;margin:18px 0 0;">
+        Already have an account? <a href="/pages/login.html">Sign In</a>
+      </p>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script type="module">
+    import { renderPublicShell } from '/assets/js/layout.js';
+    import { apiRequest } from '/assets/js/api.js';
+    import { populateTimezoneSelect } from '/assets/js/timezone.js';
+
+    renderPublicShell('/pages/register.html');
+    populateTimezoneSelect(document.getElementById('timezone'), 'Asia/Kolkata');
+
+    const errBox = document.getElementById('reg-error');
+
+    document.getElementById('github-reg-btn').addEventListener('click', async () => {
+      errBox.style.display = 'none';
+      try {
+        const res = await apiRequest('/api/auth/github/start?mode=login&redirect=/app/dashboard.html');
+        window.location.href = res.authorizeUrl;
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.style.display = 'block';
+      }
+    });
+
+    const form = document.getElementById('reg-form');
+    const btn = document.getElementById('reg-submit');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errBox.style.display = 'none';
+      btn.disabled = true;
+      btn.textContent = 'Creating account...';
+      try {
+        await apiRequest('/api/auth/register', {
+          method: 'POST',
+          body: {
+            username: form.username.value.trim(),
+            email: form.email.value.trim(),
+            password: form.password.value,
+            default_timezone: form.default_timezone.value,
+          },
+        });
+        window.location.href = '/app/dashboard.html';
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = 'Create Free Account';
+      }
+    });
+  </script>
+</body>
+</html>
