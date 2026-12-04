@@ -11,7 +11,7 @@ compatibility_flags = ["nodejs_compat"]
 [[d1_databases]]
 binding = "DB"
 database_name = "commitcraft-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "5714e8d6-0e0b-45ac-8dd3-aee918dba56f"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
