@@ -2,7 +2,7 @@
 
 **Tagline:** Your code. Your commits. Your schedule.
 
-Vercel link: 
+Vercel link: https://commitcraft-pythosx-smoky.vercel.app
 
 CommitCraft is a GitHub publishing and commit automation SaaS platform built with:
 - **Frontend:** HTML5, CSS3, Modular Vanilla JavaScript (hosted on **Vercel**)
