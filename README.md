@@ -24,4 +24,4 @@ CommitCraft is a GitHub publishing and commit automation SaaS platform built wit
 - `docs/` — Setup, deployment, API reference, and security architecture
 - `PROJECT_STATUS.md` — Tracked implementation status and resume guide
 
-## PythosX
+## Devloped  by PythosX
