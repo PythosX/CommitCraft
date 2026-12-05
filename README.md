@@ -8,7 +8,7 @@ CommitCraft is a GitHub publishing and commit automation SaaS platform built wit
 - **Frontend:** HTML5, CSS3, Modular Vanilla JavaScript (hosted on **Vercel**)
 - **Backend:** Cloudflare Workers REST API & Cron Triggers
 - **Database:** Cloudflare D1 (SQLite)
-- **Storage:** Cloudflare R2
+- **Storage:** Cloudflare R2 / Supabase
 - **GitHub Integration:** GitHub OAuth & Git Database API
 
 ## Core Capabilities
